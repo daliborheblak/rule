@@ -218,7 +218,13 @@ const rem = rows.find((x) => x.tag.startsWith('reminder-'));
 const eve = rows.find((x) => x.tag === 'evening');
 ok(rows.length === 2, `odeslat 2 notifikace (je ${rows.length})`);
 ok(rem && rem.body.includes('Voda') && rem.url === `?habit=${fh}`, `připomínka: ${rem?.body}`);
-ok(eve && eve.body.includes('1 návyk'), `večerní souhrn: ${eve?.body}`);
+// ne každá večerní šablona obsahuje {zbyva}; kontroluje se, že nic nezůstalo nedosazené
+ok(eve && !eve.body.includes('{'), `večerní souhrn: ${eve?.body}`);
+const evening = (await q(`select text from lazy_message where event = 'evening'`)).map((x) => x.text);
+const rendered = await Promise.all(evening.map(async (txt) =>
+  (await q(`select app.render_message($1, '{"zbyva": 2}') x`, [txt]))[0].x));
+ok(rendered.every((x) => !x.includes('{')) && rendered.filter((x) => x.includes('2 návyky')).length === 8,
+  'všech 9 večerních šablon se vykreslí, 8 z nich s počtem');
 rows = await q(`select * from claim_notifications($1)`, [secret]);
 ok(rows.length === 0, 'podruhé se nic neposílá');
 
