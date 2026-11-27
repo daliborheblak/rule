@@ -35,7 +35,7 @@ export const IconSnow = (p: P) => <Svg {...p}><path d="M12 3v18M4.2 7.5l15.6 9M4
 export const IconStar = (p: P) => <Svg {...p}><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z" /></Svg>;
 export const IconMedal = (p: P) => <Svg {...p}><circle cx="12" cy="15" r="5" /><path d="M8.5 3h7l-2 6.5h-3z" /></Svg>;
 export const IconUnlock = (p: P) => <Svg {...p}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" /></Svg>;
-export const IconDownload = (p: P) => <Svg stroke={2.6} size={18} {...p}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></Svg>;
+export const IconInfo = (p: P) => <Svg stroke={2.4} size={16} {...p}><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Svg>;
 export const IconShrink = (p: P) => <Svg stroke={2.6} size={20} {...p}><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" /></Svg>;
 export const IconFlame = (p: P) => (
   <svg width={p.size ?? 28} height={p.size ?? 28} viewBox="0 0 24 24" fill="#FFE7A0" stroke="#1C2B33" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
@@ -96,7 +96,7 @@ export function habitLook(name: string, category?: string | null): { icon: IconK
   return { icon, bg: ICON_BG[icon] };
 }
 
-export function HabitIcon({ name, category, size = 46 }: { name: string; category?: string | null; size?: number }) {
+export function HabitIcon({ name, category, size = 44 }: { name: string; category?: string | null; size?: number }) {
   const look = habitLook(name, category);
   return (
     <span className="habit-ico" style={{ background: look.bg, width: size, height: size }} aria-hidden="true">
@@ -112,7 +112,7 @@ export function SuccessRing({ pct, size = 48, label }: { pct: number | null; siz
   const color = pct === null ? '#d8cfbe' : pct >= 80 ? 'var(--leaf)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
   return (
     <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label ?? (pct === null ? 'Zatím bez dat' : `Úspěšnost ${pct} %`)}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="#fff" stroke="var(--line)" strokeWidth={size * 0.125} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="#fff" stroke="#f3ecdd" strokeWidth={size * 0.125} />
       {pct !== null && (
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={size * 0.125} strokeLinecap="round"
           strokeDasharray={`${(c * pct) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />

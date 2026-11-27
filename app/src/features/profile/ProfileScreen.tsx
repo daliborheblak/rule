@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { exportMyData, getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
+import { getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
 import { pushState, type PushState } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
 import { NotificationSetup } from '../notifications/NotificationSetup';
-import { IconDownload } from '../../ui/icons';
 import { EVENING_PRESETS, OptionSheet, Sheet, TimeSheet, ValueRow } from '../../ui/Sheet';
 
 const CITY_CS: Record<string, string> = {
@@ -32,7 +31,6 @@ export function ProfileScreen() {
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [push, setPush] = useState<PushState>(pushState());
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     getProfile().then(setProfile).catch((e) => setError(e.message));
@@ -55,23 +53,6 @@ export function ProfileScreen() {
     } catch (e) {
       setError((e as Error).message);
     }
-  }
-
-  async function download() {
-    setBusy(true);
-    try {
-      const data = await exportMyData();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `rule-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy(false);
   }
 
   return (
@@ -107,13 +88,9 @@ export function ProfileScreen() {
       </section>
 
       <section>
-        <h2 className="group-title">Data</h2>
+        <h2 className="group-title">Účet</h2>
         <div className="card rows">
-          <button className="row-btn" onClick={download} disabled={busy}>
-            <span className="row-label">{busy ? 'Připravuji…' : 'Stáhnout moje data (JSON)'}</span>
-            <IconDownload />
-          </button>
-          <ValueRow label="Odhlásit" onClick={() => supabase.auth.signOut()} />
+          <ValueRow label="Odhlásit" chevron={false} onClick={() => supabase.auth.signOut()} />
         </div>
       </section>
 

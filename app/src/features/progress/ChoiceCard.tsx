@@ -77,7 +77,7 @@ export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChange
           Vybráno: <strong>{chosenOther}</strong>
         </p>
       )}
-      <button className="btn dashed ghost" style={{ justifyContent: 'space-between' }} disabled={busy} onClick={() => setSheet('menu')}>
+      <button className="soft-row" disabled={busy} onClick={() => setSheet('menu')}>
         Vlastní nebo ze zásobníku <IconChevron />
       </button>
       {!swap && chosen && <p className="small muted" style={{ fontWeight: 600 }}>Volbu můžeš změnit až do odemčení.</p>}

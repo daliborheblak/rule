@@ -1,6 +1,6 @@
 import type { DayStatus } from '../../lib/api';
 import { days } from '../../lib/plural';
-import { IconMedal, IconSnow, IconUnlock } from '../../ui/icons';
+import { IconMedal } from '../../ui/icons';
 
 type Kind = DayStatus | 'today' | 'today-met' | 'future';
 
@@ -28,7 +28,7 @@ const PAST = 10;
 const FUTURE = 4;
 
 // Cesta série: uzavřené dny, dnešek (prázdný, dokud není splněná laťka) a dny před tebou
-// s milníky: nejbližší odznak (fialová) a den odemčení dalšího návyku (žlutá).
+// jako tečky. Ikonu má jen cílový den nejbližšího odznaku; den odemčení je fialová tečka.
 export function StreakPath(props: {
   path: { date: string; status: DayStatus }[];
   today: string;
@@ -57,25 +57,17 @@ export function StreakPath(props: {
           const cls = isUnlock ? 'ms-unlock' : isBadge ? 'ms-badge' : t.kind;
           const label = `${dayLabel(t.date)}: ${[LABEL[t.kind], ...marks].join(', ')}`;
           return (
-            <li key={t.date} className={`tile ${cls}`} title={label}>
+            <li key={t.date} className={`dot ${cls}`} title={label}>
               <span className="sr-only">{label}</span>
-              {t.kind === 'frozen' && <IconSnow size={12} stroke={3} />}
-              {isUnlock && <IconUnlock size={12} stroke={2.6} />}
-              {isBadge && !isUnlock && <IconMedal size={12} stroke={2.6} />}
+              {isBadge && !isUnlock && <IconMedal size={14} stroke={2.6} />}
             </li>
           );
         })}
       </ol>
       {((badgeIn !== null && badgeIn > 0) || (unlockIn !== null && unlockIn >= 0)) && (
         <div className="milestones">
-          {badgeIn !== null && badgeIn > 0 && (
-            <span className="chip sm c-lilac">
-              {props.badge!.name} za {days(badgeIn)}
-            </span>
-          )}
-          {unlockIn !== null && unlockIn >= 0 && (
-            <span className="chip sm c-sun">Nový návyk {unlockIn === 0 ? 'dnes' : `za ${days(unlockIn)}`}</span>
-          )}
+          {badgeIn !== null && badgeIn > 0 && <span>{props.badge!.name} za {days(badgeIn)}</span>}
+          {unlockIn !== null && unlockIn >= 0 && <span>Nový návyk {unlockIn === 0 ? 'dnes' : `za ${days(unlockIn)}`}</span>}
         </div>
       )}
     </>

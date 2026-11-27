@@ -133,11 +133,11 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         <div className="row" style={{ gap: 8 }}>
           {data.level !== undefined && (
             <span className="chip c-lilac" aria-label={`Level ${data.level}`}>
-              <IconStar size={16} stroke={2.4} /> Lv {data.level}
+              <IconStar size={14} stroke={2.6} /> Level {data.level}
             </span>
           )}
           <span className="chip c-sky" aria-label={`Zmrazení: ${data.streak.freezes}`}>
-            <IconSnow size={16} stroke={2.4} /> {data.streak.freezes}
+            <IconSnow size={14} stroke={2.6} /> {data.streak.freezes}
           </span>
         </div>
       </div>
@@ -150,7 +150,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       )}
 
       {offlineSince && (
-        <div className="card banner sky" role="status">
+        <div className="banner sky" role="status">
           <span className="small" style={{ fontWeight: 700 }}>
             Jsi offline, data jsou z {new Date(offlineSince).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}. Odškrtnutí se
             uloží a odešlou, až bude připojení.
@@ -164,11 +164,11 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       <section className="card streak-card" aria-label="Série">
         <div className="row" style={{ gap: 12 }}>
           <span className="flame">
-            <IconFlame />
+            <IconFlame size={24} />
           </span>
-          <div style={{ flex: 1 }}>
-            <div className="streak-num">{streakNow}</div>
-            <div style={{ fontWeight: 800 }}>{days(streakNow).replace(/^\S+ /, '')} v řadě</div>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span className="streak-num">{streakNow}</span>
+            <span style={{ fontWeight: 800, fontSize: 15 }}>{days(streakNow).replace(/^\S+ /, '')} v řadě</span>
           </div>
           <div className="streak-best">
             Nejdelší
@@ -186,7 +186,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       </section>
 
       {tzMismatch && (
-        <div className="card banner">
+        <div className="banner">
           <span className="small" style={{ fontWeight: 700 }}>Telefon je v pásmu {tzMismatch}. Přepnout?</span>
           <button
             className="btn small sun"
@@ -212,7 +212,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           </div>
           <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={active_count} aria-valuenow={done_count}
             aria-label={`Splněno ${done_count} z ${active_count}, pro sérii stačí ${required_count}`}>
-            <div className="progress-fill" style={{ width: `${(done_count / active_count) * 100}%`, borderRightWidth: done_count ? 2 : 0 }} />
+            <div className="progress-fill" style={{ width: `${(done_count / active_count) * 100}%` }} />
             <div className="progress-mark" style={{ left: `${(required_count / active_count) * 100}%` }} />
           </div>
         </div>
@@ -245,7 +245,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
             const done = entry?.done ?? false;
             const sub = [h.target_text, h.trigger_text].filter(Boolean).join(' · ');
             return (
-              <li key={h.id} id={`habit-${h.id}`} className={`card habit${done ? ' done' : ''}${h.id === focusId ? ' focused' : ''}`}>
+              <li key={h.id} id={`habit-${h.id}`} className={`soft habit${done ? ' done' : ''}${h.id === focusId ? ' focused' : ''}`}>
                 <HabitIcon name={h.name} />
                 <div className="habit-body">
                   <div className="habit-name">{h.name}</div>

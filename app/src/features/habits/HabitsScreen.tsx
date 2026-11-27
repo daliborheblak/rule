@@ -110,7 +110,7 @@ export function HabitsScreen() {
 
       {other.length > 0 && (
         <>
-          <button className="btn ghost dashed" style={{ justifyContent: 'space-between' }} aria-expanded={showOther} onClick={() => setShowOther(!showOther)}>
+          <button className="soft-row gap-more" aria-expanded={showOther} onClick={() => setShowOther(!showOther)}>
             Pozastavené a ukončené · {other.length}
             {showOther ? <IconUp /> : <IconDown />}
           </button>
@@ -118,7 +118,7 @@ export function HabitsScreen() {
         </>
       )}
 
-      <section className="stack-tight" style={{ marginTop: 6 }}>
+      <section className="stack-tight gap-more">
         <h2 style={{ fontSize: 22 }}>Zásobník nápadů</h2>
         <p className="small muted" style={{ fontWeight: 600 }}>Lazy ti je nabídne, až přijde čas na další návyk.</p>
         <div className="ideas" style={{ marginTop: 4 }}>
@@ -128,8 +128,8 @@ export function HabitsScreen() {
               {i.target_text && <span style={{ fontWeight: 600 }}>· {i.target_text}</span>}
             </button>
           ))}
-          <button className="idea" style={{ borderStyle: 'dashed', boxShadow: 'none', background: 'transparent' }} onClick={() => setIdeaSheet('new')}>
-            <IconPlus size={16} /> Nápad
+          <button className="idea add" onClick={() => setIdeaSheet('new')}>
+            <IconPlus size={16} /> Přidat nápad
           </button>
         </div>
       </section>
@@ -220,7 +220,7 @@ function HabitDetail(props: {
   return (
     <main className="screen">
       <div className="row" style={{ gap: 12 }}>
-        <button className="icon-btn plain" aria-label="Zpět na návyky" onClick={props.onBack}>
+        <button className="icon-btn plain" style={{ marginLeft: -12 }} aria-label="Zpět na návyky" onClick={props.onBack}>
           <IconBack />
         </button>
         <h1 className="title" style={{ fontSize: 30, overflowWrap: 'anywhere' }}>{h.name}</h1>
@@ -251,7 +251,7 @@ function HabitDetail(props: {
 
       {props.error && <p className="error">{props.error}</p>}
 
-      <div className="stack-tight" style={{ gap: 12 }}>
+      <div className="stack-tight gap-more" style={{ gap: 12 }}>
         {isActive && (
           <button className="btn sun block" onClick={() => setField('shrink')}>
             <IconShrink /> Zmenšit cíl
@@ -298,7 +298,7 @@ function NewHabit(props: { nextPriority: number; onBack: () => void; onCreate: (
   return (
     <main className="screen">
       <div className="row" style={{ gap: 12 }}>
-        <button className="icon-btn plain" aria-label="Zpět na návyky" onClick={props.onBack}>
+        <button className="icon-btn plain" style={{ marginLeft: -12 }} aria-label="Zpět na návyky" onClick={props.onBack}>
           <IconBack />
         </button>
         <h1 className="title" style={{ fontSize: 30 }}>Nový návyk</h1>

@@ -422,11 +422,8 @@ ok(bs.notes.length === 8 && bs.notes[0].note === 'poznámka -1' && bs.notes[0].h
 ok(bs.calendar.length === 8, `kalendář uzavřených dní (${bs.calendar.length})`);
 ok(bs.badges.filter((b) => b.earned_on).length === 2 && bs.badges.some((b) => !b.earned_on && b.name === 'Rok v řadě'),
   'odznaky: získané i zbývající');
-const ex = (await rpc(B, `select export_my_data() j`)).j;
-ok(ex.habits.length === 2 && ex.habit_logs.length === 16 && ex.badges.length === 2 && !JSON.stringify(ex).includes(B),
-  'export obsahuje návyky, záznamy a odznaky, bez user_id');
+ok((await q(`select count(*)::int c from pg_proc where proname = 'export_my_data'`))[0].c === 0, 'export dat je odstraněný');
 await asUser(U2, async () => {
-  ok((await q(`select export_my_data() j`))[0].j.habit_logs.length === 0, 'export jen vlastních dat');
   err = null; try { await q(`select get_today_base()`); } catch (e) { err = e.message; }
   ok(err !== null, 'get_today_base klient přímo nevolá');
 });

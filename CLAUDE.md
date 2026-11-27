@@ -47,6 +47,6 @@ Stavět po fázích z technické analýzy, každou dotáhnout do použitelného 
 1. Jádro: přihlášení, PWA na ploše, ruční návyky, odškrtávání s poznámkou, denní uzávěrka, série bez zmrazení.
 2. Připomínky a Lazy: Web Push, připomínky, hlášky, cesta série, zmrazení.
 3. Adaptivní postup: knihovna, onboarding, úspěšnost, check-iny, výběr a odemykání, zmenšení a výměna.
-4. Gamifikace a přehledy: odznaky, levely, milníky, statistiky, offline fronta, export.
+4. Gamifikace a přehledy: odznaky, levely, milníky, statistiky, offline fronta. Export dat se nedělá (zrušeno uživatelem).
 
 Začni fází 1: nejdřív navrhni strukturu repozitáře a SQL migrace a nech si je odsouhlasit.

@@ -208,7 +208,7 @@ Aplikace je pro jednoho uživatele, ale staví se tak, aby otevření dalším l
 - **Oddělení dat:** každá tabulka má `user_id` a každý dotaz podle něj filtruje, ideálně vynuceně na úrovni databáze (row-level security).
 - **Tajné klíče:** soukromý VAPID klíč a přístup k databázi jen na serveru, v proměnných prostředí.
 - **Vstupy:** poznámky a vlastní názvy návyků se validují na délku a při zobrazení escapují.
-- **Zálohy:** denní automatická záloha databáze a export vlastních dat do JSON z profilu.
+- **Zálohy:** denní automatická záloha databáze. Export vlastních dat byl na přání uživatele zrušen.
 - **Co by přibylo při prodeji:** otevřená registrace, platby, souhlasy a zpracování osobních údajů podle GDPR, lokalizace hlášek a správa knihovny. Nic z toho nemění datový model.
 
 ## Fáze dodání
@@ -218,7 +218,7 @@ Aplikace je pro jednoho uživatele, ale staví se tak, aby otevření dalším l
 1. **Jádro:** přihlášení, PWA na ploše, ruční založení návyků, odškrtávání včetně poznámky, denní uzávěrka a série bez zmrazení. Cíl: začít sbírat data.
 2. **Připomínky a Lazy:** Web Push, připomínky navázané na návyky, hlášky Lazyho, cesta série na hlavní obrazovce, zmrazení.
 3. **Adaptivní postup:** knihovna návyků, onboarding s prioritizací, výpočet úspěšnosti, check-iny, výběr dalšího návyku týden předem, odemykání, návrh zmenšení a výměny.
-4. **Gamifikace a přehledy:** odznaky, levely, milníky na cestě, statistiky, offline fronta, export dat.
+4. **Gamifikace a přehledy:** odznaky, levely, milníky na cestě, statistiky, offline fronta (export dat zrušen).
 
 Mimo první verzi zůstává backlog z business analýzy: nativní aplikace, sázka na sérii, návyky s množstvím nebo časem a otevření dalším uživatelům. Datový model s nimi počítá (pole `quantity`, `user_id`).
 

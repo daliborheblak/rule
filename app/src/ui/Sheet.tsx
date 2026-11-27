@@ -139,7 +139,7 @@ export function TimeSheet(props: {
         {props.noneLabel && (
           <button type="button" className={draft === null ? 'pick on' : 'pick'} aria-pressed={draft === null}
             onClick={() => { setDraft(null); setCustom(''); }}>
-            {props.noneLabel}
+            {props.noneLabel === 'Bez připomínky' ? 'Bez' : props.noneLabel}
           </button>
         )}
       </div>
@@ -182,7 +182,7 @@ export function OptionSheet<T extends string | number>(props: {
         <input className="input" placeholder="Hledat, např. Praha" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Hledat" />
       )}
       {props.grid ? (
-        <div className="picks grid4" role="group" aria-label={props.title}>
+        <div className={list.length === 7 ? 'picks grid7' : 'picks'} role="group" aria-label={props.title}>
           {list.map((o) => (
             <button key={String(o.value)} type="button" className={o.value === props.value ? 'pick on' : 'pick'} style={{ minWidth: 0 }}
               aria-pressed={o.value === props.value} onClick={() => props.onPick(o.value)}>
@@ -210,4 +210,5 @@ export function OptionSheet<T extends string | number>(props: {
 }
 
 export const REMINDER_PRESETS = ['06:30', '07:00', '07:30', '08:00', '12:00', '18:00', '20:00', '21:00'];
-export const EVENING_PRESETS = ['20:00', '20:30', '21:00', '21:30', '22:00'];
+// 6 předvoleb = mřížka 3 × 2; u připomínky 8 časů + „Bez“ = 3 × 3
+export const EVENING_PRESETS = ['19:30', '20:00', '20:30', '21:00', '21:30', '22:00'];

@@ -53,5 +53,5 @@ export function NotificationSetup({ compact = false }: { compact?: boolean }) {
     </>
   );
 
-  return compact ? <section className="card banner">{body}</section> : <section className="stack-tight">{body}</section>;
+  return compact ? <section className="banner">{body}</section> : <section className="stack-tight">{body}</section>;
 }

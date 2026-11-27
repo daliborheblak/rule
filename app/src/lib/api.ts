@@ -228,7 +228,7 @@ export async function getHabitStats(): Promise<HabitStat[]> {
   return check(await supabase.rpc('get_habit_stats')) as HabitStat[];
 }
 
-// --- Fáze 4: statistiky, odznaky, export ------------------------------------
+// --- Fáze 4: statistiky a odznaky ------------------------------------
 
 export interface Stats {
   local_date: string;
@@ -243,6 +243,3 @@ export async function getStats(): Promise<Stats> {
   return check(await supabase.rpc('get_stats')) as Stats;
 }
 
-export async function exportMyData(): Promise<unknown> {
-  return check(await supabase.rpc('export_my_data'));
-}

@@ -1,3 +1,5 @@
+import { IconInfo } from '../../ui/icons';
+
 // Co říká výzkum: rozbalovací poznámka s typem důkazu a zdrojem.
 export function ResearchNote(props: {
   note?: string;
@@ -8,7 +10,9 @@ export function ResearchNote(props: {
   if (!props.note) return null;
   return (
     <details className="research">
-      <summary>Co říká výzkum</summary>
+      <summary>
+        <IconInfo /> Co říká výzkum
+      </summary>
       <p style={{ fontWeight: 600 }}>{props.note}</p>
       <p className="small muted" style={{ fontWeight: 600 }}>
         {props.evidence}

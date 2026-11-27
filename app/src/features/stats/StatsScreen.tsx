@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getStats, type DayStatus, type Stats } from '../../lib/api';
-import { IconMedal } from '../../ui/icons';
+import { IconChevron, IconMedal } from '../../ui/icons';
 import { OptionSheet, ValueRow } from '../../ui/Sheet';
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric' }) =>
@@ -32,13 +32,13 @@ export function StatsScreen() {
         <div className="row space">
           <div>
             <div className="h" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1 }}>Level {stats.level}</div>
-            <div className="small" style={{ fontWeight: 700, color: '#3e3466' }}>
+            <div className="level-sub">
               {stableCount === 0 ? 'Level roste s každým stabilním návykem' : `${stableCount} ${stableCount === 1 ? 'stabilní návyk' : stableCount < 5 ? 'stabilní návyky' : 'stabilních návyků'}`}
             </div>
           </div>
           {stats.badges.length > 4 && (
-            <button className="link" onClick={() => setAllBadges(!allBadges)}>
-              {allBadges ? 'Méně' : 'Všechny odznaky'}
+            <button className="link" style={{ color: '#2e2550' }} onClick={() => setAllBadges(!allBadges)}>
+              {allBadges ? 'Méně' : 'Všechny odznaky'} <IconChevron size={16} />
             </button>
           )}
         </div>
@@ -52,7 +52,7 @@ export function StatsScreen() {
               )}
               <span>{b.name}</span>
               {b.earned_on && (
-                <span className="small" style={{ fontWeight: 600, color: '#3e3466' }}>{fmt(b.earned_on)}</span>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>{fmt(b.earned_on)}</span>
               )}
             </li>
           ))}
@@ -146,9 +146,9 @@ function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: str
         })}
       </div>
       <p className="legend">
-        <span><i style={{ background: 'var(--leaf)' }} /> splněno</span>
-        <span><i style={{ background: 'var(--sky)' }} /> zmrazeno</span>
-        <span><i /> nesplněno</span>
+        <span><i style={{ background: 'var(--leaf-soft)' }} /> splněno</span>
+        <span><i style={{ background: '#ddf0fb' }} /> zmrazeno</span>
+        <span><i style={{ border: '1.5px solid #cfc4ae' }} /> nesplněno</span>
       </p>
     </>
   );
@@ -168,7 +168,7 @@ function WeeklyBars({ name, weeks }: { name: string; weeks: { week: string; acti
     <figure className="card pad bars-figure">
       <figcaption className="row space">
         <span className="h" style={{ fontSize: 20, fontWeight: 800 }}>{name}</span>
-        {lastActive && <span className="chip sm c-sun">{pct(lastActive)} % naposledy</span>}
+        {lastActive && <span className={`chip sm ${pct(lastActive)! >= 80 ? 'c-leaf' : 'c-sun'}`}>{pct(lastActive)} % naposledy</span>}
       </figcaption>
       <p className="bars-detail" aria-live="polite">{shown ? describe(shown) : 'Zatím bez uzavřených dní'}</p>
       <div className="bars" onMouseLeave={() => setSel(null)}>
@@ -180,14 +180,18 @@ function WeeklyBars({ name, weeks }: { name: string; weeks: { week: string; acti
           return (
             <button key={w.week} className={`bar-hit${sel === i ? ' selected' : ''}`} aria-label={describe(w)}
               onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onClick={() => setSel(i)}>
-              {p !== null && <span className="bar" style={{ height: Math.max(3, (H * p) / 100) }} />}
+              {p !== null && <span className={p >= 80 ? 'bar ok' : 'bar'} style={{ height: Math.max(3, (H * p) / 100) }} />}
             </button>
           );
         })}
       </div>
-      <div className="bars-axis" aria-hidden="true">
-        <span>{fmt(weeks[0].week)}</span>
-        <span>tento týden</span>
+      <div className="bars-axis">
+        <span aria-hidden="true">{fmt(weeks[0].week)}</span>
+        <span className="legend" style={{ fontSize: 12, gap: 10 }}>
+          <span><i style={{ background: 'var(--sun)' }} /> pod 80 %</span>
+          <span><i style={{ background: 'var(--leaf)' }} /> od 80 %</span>
+        </span>
+        <span aria-hidden="true">tento týden</span>
       </div>
       <details className="research" style={{ padding: 0 }}>
         <summary>Tabulka</summary>
