@@ -6,7 +6,8 @@
     "dev": "npm --prefix app run dev",
     "build": "npm --prefix app run build",
     "test:db": "node supabase/tests/db.test.mjs",
-    "icons": "node scripts/gen-icons.mjs"
+    "icons": "node scripts/gen-icons.mjs",
+    "lazy-seed": "node scripts/gen-lazy-seed.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.2.17"

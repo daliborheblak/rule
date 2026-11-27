@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { configMissing, supabase } from './lib/supabase';
+import { syncPush } from './lib/push';
 import { Login } from './features/auth/Login';
 import { TodayScreen } from './features/today/TodayScreen';
 import { HabitsScreen } from './features/habits/HabitsScreen';
@@ -17,6 +18,11 @@ export function App() {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // obnovit odběr notifikací po přihlášení (mohl se změnit nebo ho server smazal)
+  useEffect(() => {
+    if (session) syncPush().catch(() => undefined);
+  }, [session]);
 
   if (configMissing) {
     return (

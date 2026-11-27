@@ -1,0 +1,6 @@
+# Minimální konfigurace pro Supabase CLI (nasazení z GitHub Actions).
+project_id = "rule"
+
+[functions.send-notifications]
+# Volá ji pg_cron bez JWT; ověřuje se tajemstvím x-cron-secret uloženým v databázi.
+verify_jwt = false

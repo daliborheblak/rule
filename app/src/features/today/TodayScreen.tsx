@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getProfile, getToday, saveLog, updateProfile, type Today, type TodayHabit } from '../../lib/api';
 import { days, habits as habitsWord } from '../../lib/plural';
+import { setIconBadge } from '../../lib/push';
+import { Lazy } from '../lazy/Lazy';
+import { NotificationSetup } from '../notifications/NotificationSetup';
+import { StreakPath } from './StreakPath';
 
 function addDays(isoDate: string, delta: number): string {
   const d = new Date(`${isoDate}T12:00:00Z`);
@@ -13,10 +17,14 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<'today' | 'yesterday'>('today');
   const [tzMismatch, setTzMismatch] = useState<string | null>(null);
+  // klepnutí na připomínku otevře aplikaci s ?habit=<id>
+  const [focusId] = useState(() => new URLSearchParams(location.search).get('habit'));
 
   const load = useCallback(async () => {
     try {
-      setData(await getToday());
+      const t = await getToday();
+      setData(t);
+      setIconBadge(t.habits.filter((h) => !h.logs[t.local_date]?.done).length);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
@@ -29,6 +37,12 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [load]);
+
+  useEffect(() => {
+    if (!focusId || !data) return;
+    document.getElementById(`habit-${focusId}`)?.scrollIntoView({ block: 'center' });
+    history.replaceState(null, '', location.pathname);
+  }, [focusId, data]);
 
   // Časové pásmo se samo nemění; při rozdílu nabídneme přepnutí.
   useEffect(() => {
@@ -46,6 +60,8 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const date = day === 'today' ? data.local_date : addDays(data.local_date, -1);
   const { active_count, done_count, required_count } = data.today;
   const remaining = Math.max(0, required_count - done_count);
+  // série zahrnuje i dnešek, jakmile je laťka splněná
+  const streakNow = data.streak.current + (data.today.met ? 1 : 0);
 
   async function toggle(h: TodayHabit, done: boolean, note: string | null) {
     // okamžitá odezva, pravdu pak vrátí server
@@ -65,12 +81,23 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 
   return (
     <main className="screen">
+      {data.lazy && (
+        <section className="lazy" aria-live="polite">
+          <Lazy mood={data.lazy.mood} size={84} />
+          <p className="bubble">{data.lazy.text}</p>
+        </section>
+      )}
+
       <header className="today-head">
         <div className="streak">
-          <span className="streak-number">{data.streak.current}</span>
-          <span className="streak-label">{days(data.streak.current).replace(/^\S+ /, '')} v řadě</span>
+          <span className="streak-number">{streakNow}</span>
+          <span className="streak-label">{days(streakNow).replace(/^\S+ /, '')} v řadě</span>
         </div>
-        <p className="muted small">Nejdelší série: {days(data.streak.longest)}</p>
+        <p className="muted small">
+          Nejdelší série: {days(Math.max(data.streak.longest, streakNow))} ·{' '}
+          <span title="Zmrazení série">❄ {data.streak.freezes}</span>
+        </p>
+        <StreakPath path={data.path ?? []}today={data.local_date} todayMet={data.today.met} />
         {active_count > 0 && (
           <p className="progress">
             Dnes {done_count} z {active_count}
@@ -95,6 +122,8 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         </div>
       )}
 
+      <NotificationSetup compact />
+
       {canBackfill && (
         <div className="segmented" role="tablist">
           <button role="tab" aria-selected={day === 'today'} className={day === 'today' ? 'active' : ''} onClick={() => setDay('today')}>
@@ -118,7 +147,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       ) : (
         <ul className="habit-list">
           {data.habits.map((h) => (
-            <HabitRow key={h.id} habit={h} entry={h.logs[date]} showStartsTomorrow={day === 'today' && !h.counts_today} onSave={toggle} />
+            <HabitRow key={h.id} focused={h.id === focusId} habit={h} entry={h.logs[date]} showStartsTomorrow={day === 'today' && !h.counts_today} onSave={toggle} />
           ))}
         </ul>
       )}
@@ -127,6 +156,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 }
 
 function HabitRow(props: {
+  focused: boolean;
   habit: TodayHabit;
   entry: { done: boolean; note: string | null } | undefined;
   showStartsTomorrow: boolean;
@@ -146,7 +176,7 @@ function HabitRow(props: {
   }
 
   return (
-    <li className={done ? 'habit done' : 'habit'}>
+    <li id={`habit-${habit.id}`} className={`habit${done ? ' done' : ''}${props.focused ? ' focused' : ''}`}>
       <button className="check" aria-pressed={done} aria-label={done ? `Vrátit: ${habit.name}` : `Hotovo: ${habit.name}`} onClick={onTap}>
         {done ? '✓' : ''}
       </button>

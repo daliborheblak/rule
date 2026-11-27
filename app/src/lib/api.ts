@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import type { Mood } from '../features/lazy/Lazy';
 
 export type HabitType = 'check' | 'check_note' | 'quantity';
 export type HabitState = 'planned' | 'learning' | 'stable' | 'mastered' | 'paused' | 'archived';
@@ -19,11 +20,15 @@ export interface TodayHabit {
   logs: Record<string, LogEntry>; // klíč = local_date (YYYY-MM-DD)
 }
 
+export type DayStatus = 'done' | 'frozen' | 'missed' | 'skipped';
+
 export interface Today {
   local_date: string;
   editable_from: string;
   streak: { current: number; longest: number; freezes: number; last_closed_date: string };
-  today: { active_count: number; done_count: number; required_count: number };
+  today: { active_count: number; done_count: number; required_count: number; met: boolean };
+  lazy: { event: string; mood: Mood; text: string } | null;
+  path: { date: string; status: DayStatus }[];
   habits: TodayHabit[];
 }
 
@@ -33,6 +38,7 @@ export interface Habit {
   type: HabitType;
   state: HabitState;
   trigger_text: string | null;
+  reminder_time: string | null;
   priority: number;
   started_on: string | null;
 }
@@ -70,13 +76,13 @@ export async function listHabits(): Promise<Habit[]> {
   return check(
     await supabase
       .from('habit')
-      .select('id, name, type, state, trigger_text, priority, started_on')
+      .select('id, name, type, state, trigger_text, reminder_time, priority, started_on')
       .order('priority')
       .order('created_at'),
   ) as Habit[];
 }
 
-export type HabitInput = Pick<Habit, 'name' | 'type' | 'trigger_text' | 'priority'>;
+export type HabitInput = Pick<Habit, 'name' | 'type' | 'trigger_text' | 'reminder_time' | 'priority'>;
 
 export async function createHabit(input: HabitInput) {
   check(await supabase.from('habit').insert(input));
@@ -93,4 +99,14 @@ export async function getProfile(): Promise<Profile> {
 export async function updateProfile(patch: Partial<Profile>) {
   const { data } = await supabase.auth.getUser();
   check(await supabase.from('profile').update(patch).eq('user_id', data.user!.id));
+}
+
+export async function getEveningTime(): Promise<string> {
+  const row = check(await supabase.from('settings').select('evening_summary_time').single()) as { evening_summary_time: string };
+  return row.evening_summary_time.slice(0, 5);
+}
+
+export async function setEveningTime(time: string) {
+  const { data } = await supabase.auth.getUser();
+  check(await supabase.from('settings').update({ evening_summary_time: time }).eq('user_id', data.user!.id));
 }

@@ -1,4 +1,4 @@
-name: Nasazení na GitHub Pages
+name: Nasazení (Supabase + GitHub Pages)
 
 on:
   push:
@@ -11,11 +11,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +24,68 @@ jobs:
           node-version: 22
       - name: Testy databáze
         run: npm ci && npm run test:db
+
+  supabase:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Chybí přístup do Supabase
+        if: env.SUPABASE_ACCESS_TOKEN == '' || env.PROJECT_REF == ''
+        run: echo "::warning::Supabase se nenasazuje – doplň SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD a SUPABASE_PROJECT_REF (viz README)."
+      - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        with:
+          version: latest
+      - name: Propojení s projektem
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+      - name: Fáze 1 nahraná ručně – zapsat do historie migrací
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        # Migrace fáze 1 se nahrávaly přes SQL Editor, Supabase o nich neví.
+        # Zapíše je jako hotové, jen pokud v historii chybí (jinak by se spouštěly znovu a selhaly).
+        run: |
+          for v in 20261127000100 20261127000200 20261127000300; do
+            if ! supabase migration list --linked | awk -F'|' -v v="$v" '{gsub(/ /,"",$1); gsub(/ /,"",$2)} $1==v && $2==v {f=1} END {exit !f}'; then
+              supabase migration repair --status applied "$v" --linked
+            fi
+          done
+      - name: Migrace databáze
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
+      - name: Klíče pro Web Push
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: |
+          if [ -z "$VAPID_PRIVATE_KEY" ] || [ -z "$VAPID_PUBLIC_KEY" ]; then
+            echo "::warning::Chybí VAPID klíče, notifikace nepůjdou odeslat (viz README)."
+          else
+            supabase secrets set --project-ref "$PROJECT_REF" \
+              VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
+              VAPID_SUBJECT="${VAPID_SUBJECT:-mailto:admin@example.com}"
+          fi
+      - name: Edge Function
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        run: |
+          supabase functions deploy send-notifications --project-ref "$PROJECT_REF" --no-verify-jwt
+          # první volání bez tajemství jen zaregistruje adresu funkce pro cron
+          curl -fsS -X POST "https://$PROJECT_REF.supabase.co/functions/v1/send-notifications"
+
+  build:
+    needs: [test, supabase]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Sestavení PWA
         working-directory: app
         env:
@@ -31,6 +93,7 @@ jobs:
           # veřejné hodnoty: Settings → Secrets and variables → Actions → Variables
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
         run: npm ci && npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

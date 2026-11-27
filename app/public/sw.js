@@ -1,7 +1,6 @@
-// Vlastní service worker. Fáze 1: aplikace se otevře i bez připojení
-// (poslední verze shellu). Data se bez připojení nenačtou; offline fronta je fáze 4,
-// příjem push notifikací fáze 2.
-const CACHE = 'rule-shell-v2';
+// Vlastní service worker: aplikace se otevře i bez připojení (poslední verze shellu)
+// a přijímá Web Push notifikace. Data se bez připojení nenačtou; offline fronta je fáze 4.
+const CACHE = 'rule-shell-v3';
 const SCOPE = new URL(self.registration.scope);
 
 self.addEventListener('install', (event) => {
@@ -49,5 +48,38 @@ self.addEventListener('fetch', (event) => {
           return res;
         }),
     ),
+  );
+});
+
+// --- Web Push -------------------------------------------------------------
+// Obsah posílá server (Edge Function send-notifications): { title, body, url, tag }.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Lazy', {
+      body: data.body || '',
+      tag: data.tag,
+      icon: new URL('icon-192.png', SCOPE).href,
+      badge: new URL('icon-192.png', SCOPE).href,
+      data: { url: new URL(data.url || '', SCOPE).href },
+    }),
+  );
+});
+
+// Klepnutí otevře aplikaci (u připomínky přímo na daném návyku).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || SCOPE.href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(SCOPE.href));
+      if (open) return open.navigate(url).then((c) => (c || open).focus());
+      return self.clients.openWindow(url);
+    }),
   );
 });

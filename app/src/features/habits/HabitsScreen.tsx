@@ -111,6 +111,7 @@ function HabitForm(props: {
   const [name, setName] = useState(h?.name ?? '');
   const [type, setType] = useState<HabitType>(h?.type ?? 'check');
   const [trigger, setTrigger] = useState(h?.trigger_text ?? '');
+  const [reminder, setReminder] = useState(h?.reminder_time?.slice(0, 5) ?? '');
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -118,6 +119,7 @@ function HabitForm(props: {
       name: name.trim(),
       type,
       trigger_text: trigger.trim() || null,
+      reminder_time: reminder || null,
       priority: h?.priority ?? props.nextPriority,
     });
   }
@@ -132,6 +134,17 @@ function HabitForm(props: {
       <label>
         Spouštěč (volitelné)
         <input maxLength={120} value={trigger} onChange={(e) => setTrigger(e.target.value)} placeholder="po ranní kávě" />
+      </label>
+      <label>
+        Připomínka (volitelné)
+        <div className="row">
+          <input type="time" value={reminder} onChange={(e) => setReminder(e.target.value)} />
+          {reminder && (
+            <button type="button" className="link" onClick={() => setReminder('')}>
+              Bez připomínky
+            </button>
+          )}
+        </div>
       </label>
       <fieldset>
         <legend>Jak se zapisuje</legend>

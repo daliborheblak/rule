@@ -8,8 +8,9 @@ Osobní PWA pro postupné zavádění návyků s lenochodem Lazy jako avatarem. 
 | --- | --- |
 | `app/` | PWA (Vite + React + TypeScript), service worker v `app/public/sw.js` |
 | `supabase/migrations/` | schéma, pravidla dne a série (PL/pgSQL), RLS, pg_cron |
+| `supabase/functions/` | Edge Function `send-notifications` (Web Push) |
 | `supabase/tests/` | testy migrací v PGlite (`npm run test:db`, bez Dockeru) |
-| `scripts/` | generátor dočasných ikon |
+| `scripts/` | generátor ikon, generátor seedu hlášek z `docs/lazy-hlasky.md` |
 | `.github/workflows/` | nasazení na GitHub Pages |
 
 ## Zprovoznění (jednorázově)
@@ -41,11 +42,37 @@ Osobní PWA pro postupné zavádění návyků s lenochodem Lazy jako avatarem. 
 1. **Settings → Pages → Source:** GitHub Actions.
 2. **Settings → Secrets and variables → Actions → Variables:** `VITE_SUPABASE_URL` a `VITE_SUPABASE_ANON_KEY`
    (Project Settings → API v Supabase; anon key je veřejný, data chrání RLS). Service role key sem nepatří.
-3. Push do `main` spustí testy, sestavení a nasazení.
+3. Push do `main` spustí testy, nasazení databáze a funkcí do Supabase, sestavení a nasazení PWA.
 
-### 3. iPhone
+### 3. Automatické nasazení do Supabase a notifikace (fáze 2)
 
-Otevři adresu v Safari → Sdílet → **Přidat na plochu** → spusť z plochy → přihlas se kódem.
+Od fáze 2 nahrává GitHub migrace i Edge Function sám, SQL Editor už není potřeba.
+V repozitáři **Settings → Secrets and variables → Actions**:
+
+| Kde | Název | Hodnota |
+| --- | --- | --- |
+| Secrets | `SUPABASE_ACCESS_TOKEN` | supabase.com → avatar → **Account preferences → Access Tokens → Generate new token** |
+| Secrets | `SUPABASE_DB_PASSWORD` | heslo databáze (Project Settings → Database; když ho neznáš, dej **Reset database password**) |
+| Variables | `SUPABASE_PROJECT_REF` | ID projektu, část adresy `https://<ID>.supabase.co` |
+| Secrets | `VAPID_PRIVATE_KEY` | soukromý klíč z příkazu níže |
+| Variables | `VITE_VAPID_PUBLIC_KEY` | veřejný klíč z příkazu níže |
+| Secrets | `VAPID_SUBJECT` | `mailto:` + tvůj e-mail (v Secrets, aby nebyl vidět ve veřejných lozích) |
+
+Klíče pro Web Push se vygenerují jednou, v PowerShellu:
+
+```
+npx web-push generate-vapid-keys
+```
+
+Soukromý klíč patří jen do GitHub Secrets, nikam jinam. Workflow ho předá do Supabase.
+
+V Supabase musí být zapnuté rozšíření **pg_net** (Database → Extensions), workflow ho zkusí zapnout samo.
+
+### 4. iPhone
+
+Otevři adresu v Safari → Sdílet → **Přidat na plochu** → spusť z plochy → přihlas se kódem →
+na obrazovce Dnes klepni na **Zapnout připomínky** a povol oznámení. Čas připomínky se nastavuje u každého návyku,
+večerní upozornění v Profilu.
 
 ## Vývoj
 

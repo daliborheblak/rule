@@ -96,7 +96,8 @@ Série se vyhodnocuje jednou denně při uzávěrce dne na serveru; klient ji ni
 
 - Uživatel začíná se 2 zmrazeními, strop je 2.
 - Za každých 7 splněných dní v řadě se 1 zmrazení doplní.
-- Použije se automaticky při uzávěrce; Lazy to ráno oznámí.
+- Použije se automaticky při uzávěrce, jen když série běží (> 0); při nulové sérii se šetří. Lazy to ráno oznámí.
+- Zmrazený den není splněný: počítadlo 7 splněných dní v řadě se vynuluje.
 
 **Úspěšnost návyku**
 

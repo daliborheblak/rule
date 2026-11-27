@@ -26,7 +26,7 @@ Když se podklady a tento soubor rozcházejí, platí `docs/technicka-analyza.md
 - Týden před odemčením nabídka 3 návyků z knihovny + vlastní; volba měnitelná do odemčení.
 - Návyk „nejde“: < 50 % po 14 dnech → návrh zmenšení; po dalších 14 dnech stále pod → návrh výměny. Rozhoduje vždy uživatel.
 - Odpověď „ještě ne“ na check-in → další dotaz za 7 dní.
-- Série: den splněný, když `done ≥ max(1, ceil(active × 0,5))`. Zmrazení: start 2, strop 2, +1 za 7 splněných dní v řadě, použije se automaticky.
+- Série: den splněný, když `done ≥ max(1, ceil(active × 0,5))`. Zmrazení: start 2, strop 2, +1 za 7 splněných dní v řadě, použije se automaticky, ale jen při běžící sérii (> 0); zmrazený den vynuluje počítadlo 7 dní.
 - „Zvládnutý“ návyk: 66 dní od zavedení a ≥ 80 %.
 - Den končí ve 3:00 místního času; včerejšek lze doplnit do 24 h po uzávěrce.
 - Notifikace: připomínky podle času každého návyku; ostatní systémové nejvýš jednou denně ráno; večer (21:00, nastavitelné) jedno souhrnné upozornění jen na nezapsané návyky.
