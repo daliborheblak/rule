@@ -237,9 +237,10 @@ rows = await q(`select * from claim_notifications($1)`, [secret]);
 ok(rows.length === 0, 'splněný návyk se nepřipomíná a večer mlčí');
 
 await asUser(G, () => q(`insert into push_subscription (endpoint, p256dh, auth) values ('https://web.push.apple.com/g', 'k', 'a')`));
-await q(`update settings set morning_notify_time = (now() at time zone 'Europe/Prague')::time where user_id = $1`, [G]);
+await q(`update settings set morning_notify_time = (now() at time zone 'Europe/Prague')::time,
+         evening_summary_time = (now() at time zone 'Europe/Prague')::time + interval '3 hours' where user_id = $1`, [G]);
 rows = await q(`select * from claim_notifications($1)`, [secret]);
-ok(rows.length === 1 && rows[0].tag === 'morning', `ranní zmrazení: ${rows[0]?.body}`);
+ok(rows.length === 1 && rows[0].tag === 'morning', `jedna ranní notifikace: ${rows[0]?.body}`);
 
 // ===========================================================================
 console.log('\n— Fáze 3: knihovna a onboarding');
