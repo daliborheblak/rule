@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
 import { pushState, type PushState } from '../../lib/push';
 import { supabase } from '../../lib/supabase';
+import { getTheme, setTheme, type ThemeChoice } from '../../lib/theme';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 import { EVENING_PRESETS, OptionSheet, Sheet, TimeSheet, ValueRow } from '../../ui/Sheet';
 
@@ -22,7 +23,9 @@ const PUSH_LABEL: Record<PushState, { text: string; cls: string }> = {
   'not-configured': { text: 'Nenastaveno', cls: '' },
 };
 
-type SheetKind = 'tz' | 'day' | 'evening' | 'push' | 'reset' | null;
+type SheetKind = 'tz' | 'day' | 'evening' | 'push' | 'theme' | 'reset' | null;
+
+const THEME_LABEL: Record<ThemeChoice, string> = { light: 'Světlý', dark: 'Tmavý', system: 'Podle telefonu' };
 
 export function ProfileScreen() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -30,6 +33,7 @@ export function ProfileScreen() {
   const [evening, setEvening] = useState<string | null>(null);
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [push, setPush] = useState<PushState>(pushState());
+  const [theme, setThemeState] = useState<ThemeChoice>(getTheme());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,7 +63,7 @@ export function ProfileScreen() {
     <main className="screen">
       <div className="row" style={{ gap: 14 }}>
         <div className="h" aria-hidden="true"
-          style={{ width: 60, height: 60, borderRadius: '50%', background: 'var(--coral-soft)', border: '2px solid var(--ink)', boxShadow: 'var(--shadow)', display: 'grid', placeItems: 'center', fontSize: 28, fontWeight: 800 }}>
+          style={{ width: 60, height: 60, borderRadius: '50%', background: 'var(--coral-soft)', border: '2px solid var(--outline)', boxShadow: 'var(--shadow)', display: 'grid', placeItems: 'center', fontSize: 28, fontWeight: 800 }}>
           {(email[0] ?? '?').toUpperCase()}
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -84,6 +88,13 @@ export function ProfileScreen() {
             onClick={() => setSheet('push')} />
           <ValueRow label="Večerní upozornění" value={evening ? <span className="chip sm c-sun">{evening.replace(/^0(\d):/, '$1:')}</span> : '…'}
             onClick={() => setSheet('evening')} />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="group-title">Vzhled</h2>
+        <div className="card rows">
+          <ValueRow label="Motiv" value={THEME_LABEL[theme]} onClick={() => setSheet('theme')} />
         </div>
       </section>
 
@@ -128,7 +139,13 @@ export function ProfileScreen() {
           <NotificationSetup />
         </Sheet>
       )}
-      {sheet === 'reset' && <ResetSheet onClose={() => setSheet(null)} />}
+      {sheet === 'theme' && (
+        <OptionSheet title="Motiv" hint="Platí pro tohle zařízení." value={theme}
+          options={(['light', 'dark', 'system'] as ThemeChoice[]).map((v) => ({ value: v, label: THEME_LABEL[v] }))}
+          onClose={() => setSheet(null)}
+          onPick={(v) => { setTheme(v); setThemeState(v); setSheet(null); }} />
+      )}
+      {sheet === 'reset' &&<ResetSheet onClose={() => setSheet(null)} />}
     </main>
   );
 }

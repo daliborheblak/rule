@@ -5,7 +5,12 @@ import { Resvg } from '@resvg/resvg-js';
 
 const BG = '#FFC94A'; // žlutá z palety aplikace
 const src = readFileSync(new URL('../app/src/assets/lazy/lazy-01-spokojeny.svg', import.meta.url), 'utf8');
-const inner = src.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+// Ikona je bez tmavého obrysu hlavy (na ploše působil těžce); úsměv a oči zůstávají.
+const inner = src
+  .replace(/^[\s\S]*?<svg[^>]*>/, '')
+  .replace(/<\/svg>\s*$/, '')
+  .replace(/(<path [^>]*fill="#B98F6A")\s+stroke="#1F1D1B" stroke-width="5"/, '$1');
+if (inner.includes('stroke-width="5"')) throw new Error('Obrys hlavy se nepodařilo odstranit');
 
 // scale = jak velkou část plochy Lazy zabere; maskable ikona musí mít obsah v kruhu 80 %
 function iconSvg(scale) {

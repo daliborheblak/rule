@@ -109,10 +109,10 @@ export function HabitIcon({ name, category, size = 44 }: { name: string; categor
 export function SuccessRing({ pct, size = 48, label }: { pct: number | null; size?: number; label?: string }) {
   const r = size * 0.4;
   const c = 2 * Math.PI * r;
-  const color = pct === null ? '#d8cfbe' : pct >= 80 ? 'var(--leaf)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
+  const color = pct === null ? 'var(--edge-strong)' : pct >= 80 ? 'var(--leaf)' : pct >= 50 ? 'var(--amber)' : 'var(--red)';
   return (
     <svg className="ring" width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label ?? (pct === null ? 'Zatím bez dat' : `Úspěšnost ${pct} %`)}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="#fff" stroke="#f3ecdd" strokeWidth={size * 0.125} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="var(--card)" stroke="var(--chip-bg)" strokeWidth={size * 0.125} />
       {pct !== null && (
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={size * 0.125} strokeLinecap="round"
           strokeDasharray={`${(c * pct) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />

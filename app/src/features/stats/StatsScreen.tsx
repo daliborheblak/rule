@@ -37,7 +37,7 @@ export function StatsScreen() {
             </div>
           </div>
           {stats.badges.length > 4 && (
-            <button className="link" style={{ color: '#2e2550' }} onClick={() => setAllBadges(!allBadges)}>
+            <button className="link" style={{ color: 'var(--lilac-deep)' }} onClick={() => setAllBadges(!allBadges)}>
               {allBadges ? 'Méně' : 'Všechny odznaky'} <IconChevron size={16} />
             </button>
           )}
@@ -147,8 +147,8 @@ function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: str
       </div>
       <p className="legend">
         <span><i style={{ background: 'var(--leaf-soft)' }} /> splněno</span>
-        <span><i style={{ background: '#ddf0fb' }} /> zmrazeno</span>
-        <span><i style={{ border: '1.5px solid #cfc4ae' }} /> nesplněno</span>
+        <span><i style={{ background: 'var(--sky-chip)' }} /> zmrazeno</span>
+        <span><i style={{ border: '1.5px solid var(--dash)' }} /> nesplněno</span>
       </p>
     </>
   );
