@@ -1,4 +1,6 @@
-# Habit tracker s lenochodem Lazy
+# RULE – habit tracker s lenochodem Lazy
+
+Aplikace se jmenuje **RULE** (název v UI, manifestu, e-mailech). Lazy je jen avatar uvnitř aplikace, ne její název.
 
 Osobní gamifikovaná PWA pro postupné zavádění návyků (styl Duolingo). Zatím pro jednoho uživatele (iPhone), ale data a kód musí počítat s více uživateli.
 
@@ -15,7 +17,7 @@ Když se podklady a tento soubor rozcházejí, platí `docs/technicka-analyza.md
 
 - Klient: PWA, React + TypeScript (Vite), vlastní service worker, Web Push (VAPID)
 - Backend: Supabase – PostgreSQL s row-level security, Edge Functions (TypeScript), pg_cron
-- Přihlášení: Supabase Auth, jednorázový kód e-mailem (vestavěný e-mail Supabase stačí, vlastní SMTP až pro další uživatele)
+- Přihlášení: Supabase Auth, jednorázový kód e-mailem přes vlastní SMTP (Gmail, heslo aplikace). Vestavěný e-mail Supabase nestačí: bez vlastního SMTP nejde upravit šablonu a e-mail obsahuje jen odkaz, který se na iPhonu otevře v Safari mimo PWA. Šablona Magic Link musí obsahovat `{{ .Token }}`.
 - Hosting: GitHub Pages (jen statické soubory, veškerá serverová logika v Supabase)
 
 ## Potvrzená pravidla

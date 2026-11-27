@@ -1,6 +1,6 @@
-# Lazy – habit tracker
+# RULE – habit tracker
 
-Osobní PWA pro postupné zavádění návyků. Podklady v [docs/](docs/), pravidla pro vývoj v [CLAUDE.md](CLAUDE.md).
+Osobní PWA pro postupné zavádění návyků s lenochodem Lazy jako avatarem. Běží na https://daliborheblak.github.io/rule/. Podklady v [docs/](docs/), pravidla pro vývoj v [CLAUDE.md](CLAUDE.md).
 
 ## Struktura
 
@@ -27,9 +27,14 @@ Osobní PWA pro postupné zavádění návyků. Podklady v [docs/](docs/), pravi
    nebo vlož soubory ze `supabase/migrations/` postupně do **SQL Editoru**.
 4. **Authentication → Sign In / Providers → Email:** zapnuto; **Allow new users to sign up: vypnout**.
 5. **Authentication → Users → Add user → Create new user:** tvůj e-mail (bez hesla, „Auto Confirm User“).
-6. **Authentication → Emails → Magic Link:** do šablony dej kód, např. `<p>Tvůj kód: <b>{{ .Token }}</b></p>`.
-   Aplikace se přihlašuje kódem, ne odkazem (odkaz by se na iPhonu otevřel v Safari).
-7. **Authentication → URL Configuration → Site URL:** adresa GitHub Pages (krok 2).
+6. **Vlastní SMTP (nutné):** bez něj Supabase nedovolí upravit šablonu a pošle jen odkaz,
+   který se na iPhonu otevře v Safari mimo aplikaci na ploše.
+   - Google účet → Dvoufázové ověření zapnout → myaccount.google.com/apppasswords → vytvořit heslo aplikace.
+   - **Authentication → Emails → SMTP Settings:** host `smtp.gmail.com`, port `465`,
+     username a sender = Gmail adresa, password = heslo aplikace, sender name `RULE`.
+7. **Authentication → Emails → Templates → Magic Link:** předmět `Kód pro přihlášení do RULE`, tělo s kódem,
+   např. `<p>Tvůj kód: <b>{{ .Token }}</b></p>`.
+8. **Authentication → URL Configuration → Site URL:** `https://daliborheblak.github.io/rule/`.
 
 ### 2. GitHub Pages
 

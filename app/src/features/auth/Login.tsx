@@ -34,7 +34,7 @@ export function Login() {
 
   return (
     <main className="screen login">
-      <h1>Lazy</h1>
+      <h1>RULE</h1>
       <p className="muted">Návyky po malých krocích.</p>
       {step === 'email' ? (
         <form onSubmit={sendCode} className="stack">

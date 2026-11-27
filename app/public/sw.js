@@ -1,7 +1,7 @@
 // Vlastní service worker. Fáze 1: aplikace se otevře i bez připojení
 // (poslední verze shellu). Data se bez připojení nenačtou; offline fronta je fáze 4,
 // příjem push notifikací fáze 2.
-const CACHE = 'lazy-shell-v1';
+const CACHE = 'rule-shell-v2';
 const SCOPE = new URL(self.registration.scope);
 
 self.addEventListener('install', (event) => {
