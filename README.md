@@ -53,7 +53,7 @@ V repozitáři **Settings → Secrets and variables → Actions**:
 | --- | --- | --- |
 | Secrets | `SUPABASE_ACCESS_TOKEN` | supabase.com → avatar → **Account preferences → Access Tokens → Generate new token** |
 | Secrets | `SUPABASE_DB_PASSWORD` | heslo databáze (Project Settings → Database; když ho neznáš, dej **Reset database password**) |
-| Variables | `SUPABASE_PROJECT_REF` | ID projektu, část adresy `https://<ID>.supabase.co` |
+| Variables | `SUPABASE_PROJECT_REF` | ID projektu (Project Settings → General → Project ID), např. `abcdefghijklmnopqrst`; celá adresa funguje taky |
 | Secrets | `VAPID_PRIVATE_KEY` | soukromý klíč z příkazu níže |
 | Variables | `VITE_VAPID_PUBLIC_KEY` | veřejný klíč z příkazu níže |
 | Secrets | `VAPID_SUBJECT` | `mailto:` + tvůj e-mail (v Secrets, aby nebyl vidět ve veřejných lozích) |

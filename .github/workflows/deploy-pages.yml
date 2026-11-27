@@ -37,13 +37,19 @@ jobs:
       - name: Chybí přístup do Supabase
         if: env.SUPABASE_ACCESS_TOKEN == '' || env.PROJECT_REF == ''
         run: echo "::warning::Supabase se nenasazuje – doplň SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD a SUPABASE_PROJECT_REF (viz README)."
+      - name: ID projektu
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        # přijme samotné ID i celou adresu https://<ID>.supabase.co
+        run: |
+          ref=$(echo "$PROJECT_REF" | sed -E 's#^https?://##; s#[./].*$##')
+          echo "SB_REF=$ref" >> "$GITHUB_ENV"
       - uses: supabase/setup-cli@v1
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
         with:
           version: latest
       - name: Propojení s projektem
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
-        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+        run: supabase link --project-ref "$SB_REF"  # heslo bere z SUPABASE_DB_PASSWORD
       - name: Fáze 1 nahraná ručně – zapsat do historie migrací
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
         # Migrace fáze 1 se nahrávaly přes SQL Editor, Supabase o nich neví.
@@ -56,7 +62,7 @@ jobs:
           done
       - name: Migrace databáze
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
-        run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
+        run: supabase db push --linked
       - name: Klíče pro Web Push
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
         env:
@@ -67,16 +73,16 @@ jobs:
           if [ -z "$VAPID_PRIVATE_KEY" ] || [ -z "$VAPID_PUBLIC_KEY" ]; then
             echo "::warning::Chybí VAPID klíče, notifikace nepůjdou odeslat (viz README)."
           else
-            supabase secrets set --project-ref "$PROJECT_REF" \
+            supabase secrets set --project-ref "$SB_REF" \
               VAPID_PRIVATE_KEY="$VAPID_PRIVATE_KEY" VAPID_PUBLIC_KEY="$VAPID_PUBLIC_KEY" \
               VAPID_SUBJECT="${VAPID_SUBJECT:-mailto:admin@example.com}"
           fi
       - name: Edge Function
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
         run: |
-          supabase functions deploy send-notifications --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy send-notifications --project-ref "$SB_REF" --no-verify-jwt
           # první volání bez tajemství jen zaregistruje adresu funkce pro cron
-          curl -fsS -X POST "https://$PROJECT_REF.supabase.co/functions/v1/send-notifications"
+          curl -fsS -X POST "https://$SB_REF.supabase.co/functions/v1/send-notifications"
 
   build:
     needs: [test, supabase]
