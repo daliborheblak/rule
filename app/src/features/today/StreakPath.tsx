@@ -1,5 +1,6 @@
 import type { DayStatus } from '../../lib/api';
 import { days } from '../../lib/plural';
+import { IconMedal, IconSnow, IconUnlock } from '../../ui/icons';
 
 type Kind = DayStatus | 'today' | 'today-met' | 'future';
 
@@ -27,7 +28,7 @@ const PAST = 10;
 const FUTURE = 4;
 
 // Cesta série: uzavřené dny, dnešek (prázdný, dokud není splněná laťka) a dny před tebou
-// s milníky: nejbližší odznak a den odemčení dalšího návyku.
+// s milníky: nejbližší odznak (fialová) a den odemčení dalšího návyku (žlutá).
 export function StreakPath(props: {
   path: { date: string; status: DayStatus }[];
   today: string;
@@ -36,7 +37,7 @@ export function StreakPath(props: {
   badge?: { name: string; threshold: number } | null;
   unlockOn?: string | null;
 }) {
-  const badgeIn = props.badge ? props.badge.threshold - props.streakNow : null; // za kolik dní (při plnění)
+  const badgeIn = props.badge ? props.badge.threshold - props.streakNow : null;
   const unlockIn = props.unlockOn ? diffDays(props.unlockOn, props.today) : null;
   const badgeDate = badgeIn !== null && badgeIn > 0 ? addDays(props.today, badgeIn) : null;
 
@@ -46,36 +47,37 @@ export function StreakPath(props: {
     ...Array.from({ length: FUTURE }, (_, i) => ({ date: addDays(props.today, i + 1), kind: 'future' as Kind })),
   ];
 
-  const marks = (date: string) =>
-    [date === badgeDate ? `odznak ${props.badge!.name}` : null, date === props.unlockOn ? 'nový návyk' : null].filter(Boolean);
-
   return (
-    <div>
+    <>
       <ol className="path" aria-label="Cesta série">
         {tiles.map((t) => {
-          const m = marks(t.date);
-          const icon =
-            t.kind === 'frozen' ? '❄' : t.kind === 'done' || t.kind === 'today-met' ? '✓' : t.date === props.unlockOn ? '🔓' : t.date === badgeDate ? '🏅' : '';
+          const isUnlock = t.kind === 'future' && t.date === props.unlockOn;
+          const isBadge = t.kind === 'future' && t.date === badgeDate;
+          const marks = [isBadge ? `odznak ${props.badge!.name}` : null, isUnlock ? 'nový návyk' : null].filter(Boolean);
+          const cls = isUnlock ? 'ms-unlock' : isBadge ? 'ms-badge' : t.kind;
+          const label = `${dayLabel(t.date)}: ${[LABEL[t.kind], ...marks].join(', ')}`;
           return (
-            <li key={t.date} className={`tile ${t.kind}${m.length ? ' milestone' : ''}`} title={`${dayLabel(t.date)}: ${[LABEL[t.kind], ...m].join(', ')}`}>
-              <span className="sr-only">
-                {dayLabel(t.date)}: {[LABEL[t.kind], ...m].join(', ')}
-              </span>
-              <span aria-hidden>{icon}</span>
+            <li key={t.date} className={`tile ${cls}`} title={label}>
+              <span className="sr-only">{label}</span>
+              {t.kind === 'frozen' && <IconSnow size={12} stroke={3} />}
+              {isUnlock && <IconUnlock size={12} stroke={2.6} />}
+              {isBadge && !isUnlock && <IconMedal size={12} stroke={2.6} />}
             </li>
           );
         })}
       </ol>
-      {(badgeIn !== null || (unlockIn !== null && unlockIn >= 0)) && (
-        <p className="milestones small muted">
+      {((badgeIn !== null && badgeIn > 0) || (unlockIn !== null && unlockIn >= 0)) && (
+        <div className="milestones">
           {badgeIn !== null && badgeIn > 0 && (
-            <span>
-              🏅 {props.badge!.name} za {days(badgeIn)}
+            <span className="chip sm c-lilac">
+              {props.badge!.name} za {days(badgeIn)}
             </span>
           )}
-          {unlockIn !== null && unlockIn >= 0 && <span>🔓 Nový návyk {unlockIn === 0 ? 'dnes' : `za ${days(unlockIn)}`}</span>}
-        </p>
+          {unlockIn !== null && unlockIn >= 0 && (
+            <span className="chip sm c-sun">Nový návyk {unlockIn === 0 ? 'dnes' : `za ${days(unlockIn)}`}</span>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }

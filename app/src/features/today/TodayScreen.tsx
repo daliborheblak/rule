@@ -9,11 +9,18 @@ import { StreakPath } from './StreakPath';
 import { Onboarding } from '../onboarding/Onboarding';
 import { CheckInCard } from '../progress/CheckInCard';
 import { ChoiceCard } from '../progress/ChoiceCard';
+import { HabitIcon, IconCheck, IconFlame, IconSnow, IconStar } from '../../ui/icons';
+import { TextSheet } from '../../ui/Sheet';
 
 function addDays(isoDate: string, delta: number): string {
   const d = new Date(`${isoDate}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + delta);
   return d.toISOString().slice(0, 10);
+}
+
+function longDate(iso: string) {
+  const s = new Date(`${iso}T12:00:00Z`).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
@@ -22,6 +29,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const [day, setDay] = useState<'today' | 'yesterday'>('today');
   const [tzMismatch, setTzMismatch] = useState<string | null>(null);
   const [offlineSince, setOfflineSince] = useState<string | null>(null);
+  const [noteFor, setNoteFor] = useState<TodayHabit | null>(null);
   // klepnutí na připomínku otevře aplikaci s ?habit=<id>
   const [focusId] = useState(() => new URLSearchParams(location.search).get('habit'));
 
@@ -84,8 +92,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const remaining = Math.max(0, required_count - done_count);
   // série zahrnuje i dnešek, jakmile je laťka splněná
   const streakNow = data.streak.current + (data.today.met ? 1 : 0);
+  const longest = Math.max(data.streak.longest, streakNow);
 
-  async function toggle(h: TodayHabit, done: boolean, note: string | null) {
+  async function save(h: TodayHabit, done: boolean, note: string | null) {
     // okamžitá odezva, pravdu pak vrátí server
     setData((prev) =>
       prev && {
@@ -108,25 +117,64 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
     load();
   }
 
+  function tap(h: TodayHabit) {
+    const done = h.logs[date]?.done ?? false;
+    if (h.type === 'check_note' && !done) setNoteFor(h);
+    else save(h, !done, h.logs[date]?.note ?? null);
+  }
+
   return (
     <main className="screen">
+      <div className="today-top">
+        <div>
+          <div className="eyebrow">{longDate(data.local_date)}</div>
+          <h1 className="title">Dnes</h1>
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          {data.level !== undefined && (
+            <span className="chip c-lilac" aria-label={`Level ${data.level}`}>
+              <IconStar size={16} stroke={2.4} /> Lv {data.level}
+            </span>
+          )}
+          <span className="chip c-sky" aria-label={`Zmrazení: ${data.streak.freezes}`}>
+            <IconSnow size={16} stroke={2.4} /> {data.streak.freezes}
+          </span>
+        </div>
+      </div>
+
       {data.lazy && (
-        <section className="lazy" aria-live="polite">
+        <section className="lazy-hero" aria-live="polite">
           <Lazy mood={data.lazy.mood} size={84} />
-          <p className="bubble">{data.lazy.text}</p>
+          <p>{data.lazy.text}</p>
         </section>
       )}
 
-      <header className="today-head">
-        <div className="streak">
-          <span className="streak-number">{streakNow}</span>
-          <span className="streak-label">{days(streakNow).replace(/^\S+ /, '')} v řadě</span>
+      {offlineSince && (
+        <div className="card banner sky" role="status">
+          <span className="small" style={{ fontWeight: 700 }}>
+            Jsi offline, data jsou z {new Date(offlineSince).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}. Odškrtnutí se
+            uloží a odešlou, až bude připojení.
+          </span>
         </div>
-        <p className="muted small">
-          Nejdelší série: {days(Math.max(data.streak.longest, streakNow))} ·{' '}
-          <span title="Zmrazení série">❄ {data.streak.freezes}</span>
-          {data.level !== undefined && <> · <span className="level-chip">Level {data.level}</span></>}
-        </p>
+      )}
+
+      {data.check_in && <CheckInCard checkIn={data.check_in} hasChoice={!!data.choice?.chosen} onChanged={load} />}
+      {data.choice && <ChoiceCard choice={data.choice} onChanged={load} />}
+
+      <section className="card streak-card" aria-label="Série">
+        <div className="row" style={{ gap: 12 }}>
+          <span className="flame">
+            <IconFlame />
+          </span>
+          <div style={{ flex: 1 }}>
+            <div className="streak-num">{streakNow}</div>
+            <div style={{ fontWeight: 800 }}>{days(streakNow).replace(/^\S+ /, '')} v řadě</div>
+          </div>
+          <div className="streak-best">
+            Nejdelší
+            <b>{days(longest)}</b>
+          </div>
+        </div>
         <StreakPath
           path={data.path ?? []}
           today={data.local_date}
@@ -135,19 +183,13 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           badge={data.milestones?.badge}
           unlockOn={data.milestones?.unlock_on}
         />
-        {active_count > 0 && (
-          <p className="progress">
-            Dnes {done_count} z {active_count}
-            {remaining > 0 ? ` · pro sérii ještě ${habitsWord(remaining)}` : ' · den je splněný'}
-          </p>
-        )}
-      </header>
+      </section>
 
       {tzMismatch && (
-        <div className="banner">
-          <span>Telefon je v pásmu {tzMismatch}. Přepnout?</span>
+        <div className="card banner">
+          <span className="small" style={{ fontWeight: 700 }}>Telefon je v pásmu {tzMismatch}. Přepnout?</span>
           <button
-            className="small-btn"
+            className="btn small sun"
             onClick={async () => {
               await updateProfile({ timezone: tzMismatch });
               setTzMismatch(null);
@@ -159,22 +201,25 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         </div>
       )}
 
-      {offlineSince && (
-        <div className="banner offline-banner" role="status">
-          <span className="small">
-            Jsi offline, data jsou z {new Date(offlineSince).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}.
-            Odškrtnutí se uloží a odešlou, až bude připojení.
-          </span>
+      <NotificationSetup compact />
+
+      {active_count > 0 && (
+        <div className="stack-tight">
+          <div className="progress-row">
+            <span>
+              {done_count} z {active_count} hotovo · {remaining > 0 ? `do série chybí ${habitsWord(remaining)}` : 'den je splněný'}
+            </span>
+          </div>
+          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={active_count} aria-valuenow={done_count}
+            aria-label={`Splněno ${done_count} z ${active_count}, pro sérii stačí ${required_count}`}>
+            <div className="progress-fill" style={{ width: `${(done_count / active_count) * 100}%`, borderRightWidth: done_count ? 2 : 0 }} />
+            <div className="progress-mark" style={{ left: `${(required_count / active_count) * 100}%` }} />
+          </div>
         </div>
       )}
 
-      <NotificationSetup compact />
-
-      {data.check_in && <CheckInCard checkIn={data.check_in} hasChoice={!!data.choice?.chosen} onChanged={load} />}
-      {data.choice && <ChoiceCard choice={data.choice} onChanged={load} />}
-
       {canBackfill && (
-        <div className="segmented" role="tablist">
+        <div className="segmented" role="tablist" aria-label="Den">
           <button role="tab" aria-selected={day === 'today'} className={day === 'today' ? 'active' : ''} onClick={() => setDay('today')}>
             Dnes
           </button>
@@ -188,77 +233,56 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 
       {data.habits.length === 0 ? (
         <div className="empty">
-          <p>Zatím nemáš žádný návyk.</p>
-          <button className="primary" onClick={onOpenHabits}>
+          <p style={{ fontWeight: 700 }}>Zatím nemáš žádný návyk.</p>
+          <button className="btn sun" onClick={onOpenHabits}>
             Přidat návyk
           </button>
         </div>
       ) : (
         <ul className="habit-list">
-          {data.habits.map((h) => (
-            <HabitRow key={h.id} focused={h.id === focusId} habit={h} entry={h.logs[date]} showStartsTomorrow={day === 'today' && !h.counts_today} onSave={toggle} />
-          ))}
+          {data.habits.map((h) => {
+            const entry = h.logs[date];
+            const done = entry?.done ?? false;
+            const sub = [h.target_text, h.trigger_text].filter(Boolean).join(' · ');
+            return (
+              <li key={h.id} id={`habit-${h.id}`} className={`card habit${done ? ' done' : ''}${h.id === focusId ? ' focused' : ''}`}>
+                <HabitIcon name={h.name} />
+                <div className="habit-body">
+                  <div className="habit-name">{h.name}</div>
+                  {sub && <div className="habit-sub">{sub}</div>}
+                  {day === 'today' && !h.counts_today && <span className="chip sm c-sun tag">do série až od zítřka</span>}
+                  {h.type === 'check_note' && done && entry?.note && (
+                    <button className="note-preview" onClick={() => setNoteFor(h)} aria-label={`Upravit poznámku: ${entry.note}`}>
+                      {entry.note}
+                    </button>
+                  )}
+                </div>
+                <button className={done ? 'check on' : 'check'} aria-pressed={done}
+                  aria-label={done ? `Vrátit: ${h.name}` : `Hotovo: ${h.name}`} onClick={() => tap(h)}>
+                  {done && <IconCheck size={22} />}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
+
+      {noteFor && (
+        <TextSheet
+          title={noteFor.name}
+          hint="Co to bylo? Poznámku najdeš ve statistikách."
+          value={noteFor.logs[date]?.note ?? ''}
+          placeholder="Krátká poznámka"
+          maxLength={500}
+          multiline
+          onClose={() => setNoteFor(null)}
+          onSave={(note) => {
+            const h = noteFor;
+            setNoteFor(null);
+            save(h, true, note || null);
+          }}
+        />
+      )}
     </main>
-  );
-}
-
-function HabitRow(props: {
-  focused: boolean;
-  habit: TodayHabit;
-  entry: { done: boolean; note: string | null } | undefined;
-  showStartsTomorrow: boolean;
-  onSave: (h: TodayHabit, done: boolean, note: string | null) => void;
-}) {
-  const { habit, entry } = props;
-  const done = entry?.done ?? false;
-  const withNote = habit.type === 'check_note';
-  const [editing, setEditing] = useState(false);
-  const [note, setNote] = useState(entry?.note ?? '');
-
-  useEffect(() => setNote(entry?.note ?? ''), [entry?.note]);
-
-  function onTap() {
-    if (withNote && !done) setEditing(true);
-    else props.onSave(habit, !done, entry?.note ?? null);
-  }
-
-  return (
-    <li id={`habit-${habit.id}`} className={`habit${done ? ' done' : ''}${props.focused ? ' focused' : ''}`}>
-      <button className="check" aria-pressed={done} aria-label={done ? `Vrátit: ${habit.name}` : `Hotovo: ${habit.name}`} onClick={onTap}>
-        {done ? '✓' : ''}
-      </button>
-      <div className="habit-body">
-        <div className="habit-name">{habit.name}</div>
-        {(habit.target_text || habit.trigger_text) && (
-          <div className="muted small">{[habit.target_text, habit.trigger_text].filter(Boolean).join(' · ')}</div>
-        )}
-        {props.showStartsTomorrow && <div className="tag">do série se počítá od zítřka</div>}
-        {withNote && done && !editing && entry?.note && (
-          <button className="note-preview" onClick={() => setEditing(true)}>
-            {entry.note}
-          </button>
-        )}
-        {editing && (
-          <form
-            className="note-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setEditing(false);
-              props.onSave(habit, true, note.trim() || null);
-            }}
-          >
-            <textarea autoFocus maxLength={500} rows={2} placeholder="Co to bylo?" value={note} onChange={(e) => setNote(e.target.value)} />
-            <div className="row">
-              <button className="primary small-btn">Hotovo</button>
-              <button type="button" className="link" onClick={() => setEditing(false)}>
-                Zrušit
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </li>
   );
 }

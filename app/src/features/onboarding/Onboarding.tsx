@@ -1,18 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  addIdea,
-  getLibrary,
-  listIdeas,
-  startOnboarding,
-  type ChoiceItem,
-  type HabitIdea,
-  type HabitType,
-  type LibraryHabit,
-} from '../../lib/api';
+import { addIdea, getLibrary, listIdeas, startOnboarding, type ChoiceItem, type HabitIdea, type LibraryHabit } from '../../lib/api';
 import { habits as habitsWord } from '../../lib/plural';
 import { Lazy } from '../lazy/Lazy';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 import { ResearchNote } from '../progress/ResearchNote';
+import { HabitIcon, IconCheck, IconDown, IconMinus, IconPlus, IconUp } from '../../ui/icons';
+import { REMINDER_PRESETS, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
 
 type Key = `lib:${string}` | `idea:${string}`;
 interface Details {
@@ -22,6 +15,9 @@ interface Details {
 }
 
 const STEPS = ['Vítej', 'Výběr', 'Pořadí', 'První návyky', 'Připomínky'];
+const CATEGORY_CLASS: Record<string, string> = {
+  Pohyb: 'c-coral', Spánek: 'c-sky', Mysl: 'c-lilac', Digitální: 'c-sun', Výživa: 'c-leaf', Osobní: 'c-sun',
+};
 
 // Onboarding: výběr z knihovny a zásobníku → seřazení → kolika začít → úprava cílů → notifikace.
 export function Onboarding({ onDone }: { onDone: () => void }) {
@@ -31,6 +27,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [order, setOrder] = useState<Key[]>([]);
   const [startCount, setStartCount] = useState(1);
   const [details, setDetails] = useState<Record<string, Details>>({});
+  const [editing, setEditing] = useState<{ key: Key; field: keyof Details } | null>(null);
+  const [newIdea, setNewIdea] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,24 +38,20 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   }, []);
 
   const byKey = useMemo(() => {
-    const m = new Map<Key, { name: string; target: string | null; category: string; lib?: LibraryHabit }>();
-    for (const l of library) m.set(`lib:${l.id}`, { name: l.name, target: l.start_version, category: l.category, lib: l });
+    const m = new Map<Key, { name: string; target: string | null; category: string }>();
+    for (const l of library) m.set(`lib:${l.id}`, { name: l.name, target: l.start_version, category: l.category });
     for (const i of ideas) m.set(`idea:${i.id}`, { name: i.name, target: i.target_text, category: 'Moje nápady' });
     return m;
   }, [library, ideas]);
 
-  function toggle(key: Key) {
-    setOrder((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
-  }
-  function move(i: number, d: -1 | 1) {
+  const toggle = (key: Key) => setOrder((o) => (o.includes(key) ? o.filter((k) => k !== key) : [...o, key]));
+  const move = (i: number, d: -1 | 1) =>
     setOrder((o) => {
       const n = [...o];
       [n[i], n[i + d]] = [n[i + d], n[i]];
       return n;
     });
-  }
-  const detail = (key: Key): Details =>
-    details[key] ?? { target_text: byKey.get(key)?.target ?? '', trigger_text: '', reminder_time: '' };
+  const detail = (key: Key): Details => details[key] ?? { target_text: byKey.get(key)?.target ?? '', trigger_text: '', reminder_time: '' };
   const setDetail = (key: Key, patch: Partial<Details>) => setDetails((d) => ({ ...d, [key]: { ...detail(key), ...patch } }));
 
   async function finish() {
@@ -81,9 +75,25 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   const categories = [...new Set(library.map((l) => l.category))];
   const count = Math.min(startCount, order.length);
+  const nav = (back: number, next: number | null, nextLabel = 'Dál', disabled = false) => (
+    <div className="sticky-actions">
+      <button type="button" className="btn ghost" onClick={() => setStep(back)}>
+        Zpět
+      </button>
+      {next !== null ? (
+        <button className="btn sun" disabled={disabled} onClick={() => setStep(next)}>
+          {nextLabel}
+        </button>
+      ) : (
+        <button className="btn primary" disabled={busy} onClick={finish}>
+          {busy ? 'Ukládám…' : 'Začít'}
+        </button>
+      )}
+    </div>
+  );
 
   return (
-    <main className="screen onboarding">
+    <main className="screen">
       <ol className="steps" aria-label="Postup">
         {STEPS.map((s, i) => (
           <li key={s} className={i === step ? 'active' : i < step ? 'done' : ''} aria-current={i === step ? 'step' : undefined}>
@@ -93,15 +103,15 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       </ol>
 
       {step === 0 && (
-        <section className="stack center">
-          <Lazy mood="content" size={120} />
-          <h1>Vítej v RULE</h1>
-          <p>
-            Návyky tu přibývají postupně. Začneš jedním nebo pár malými kroky; další přijde, až ti ty první půjdou samy
-            (aspoň 80 % dní za dva týdny) a potvrdíš, že na něj máš chuť.
+        <section className="stack center" style={{ paddingTop: 24 }}>
+          <Lazy mood="content" size={132} />
+          <h1 className="title">Vítej v RULE</h1>
+          <p style={{ fontWeight: 600, fontSize: 17 }}>
+            Návyky tu přibývají postupně. Začneš jedním nebo pár malými kroky; další přijde, až ti ty první půjdou samy (aspoň 80 % dní za dva
+            týdny) a potvrdíš, že na něj máš chuť.
           </p>
-          <p className="muted small">Pro udržení série stačí splnit polovinu dnešních návyků.</p>
-          <button className="primary" onClick={() => setStep(1)}>
+          <span className="chip c-leaf">Pro sérii stačí splnit polovinu dnešních návyků</span>
+          <button className="btn sun block" style={{ marginTop: 8 }} onClick={() => setStep(1)}>
             Vybrat návyky
           </button>
         </section>
@@ -109,142 +119,144 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
       {step === 1 && (
         <section className="stack">
-          <h2>Vyber, k čemu se chceš dostat</h2>
-          <p className="muted small">Klidně víc návyků. V dalším kroku je seřadíš a zvolíš, kolika začneš hned.</p>
+          <div className="stack-tight">
+            <h1 className="title" style={{ fontSize: 28 }}>K čemu se chceš dostat?</h1>
+            <p className="muted" style={{ fontWeight: 600 }}>Klidně víc návyků. Potom je seřadíš a zvolíš, kolika začneš hned.</p>
+          </div>
           {categories.map((cat) => (
-            <div key={cat} className="stack-tight full">
-              <h3>{cat}</h3>
-              {library
-                .filter((l) => l.category === cat)
-                .map((l) => (
-                  <SelectCard key={l.id} selected={order.includes(`lib:${l.id}`)} onToggle={() => toggle(`lib:${l.id}`)}
-                    title={l.name} subtitle={l.start_version}>
-                    <ResearchNote note={l.research_note} evidence={l.evidence} sourceText={l.source_text} sourceUrl={l.source_url} />
-                  </SelectCard>
-                ))}
+            <div key={cat} className="stack-tight" style={{ gap: 10 }}>
+              <span><span className={`chip ${CATEGORY_CLASS[cat] ?? ''}`}>{cat}</span></span>
+              {library.filter((l) => l.category === cat).map((l) => (
+                <SelectCard key={l.id} selected={order.includes(`lib:${l.id}`)} onToggle={() => toggle(`lib:${l.id}`)}
+                  title={l.name} subtitle={l.start_version} category={l.category}>
+                  <ResearchNote note={l.research_note} evidence={l.evidence} sourceText={l.source_text} sourceUrl={l.source_url} />
+                </SelectCard>
+              ))}
             </div>
           ))}
-          <div className="stack-tight full">
-            <h3>Moje nápady</h3>
+          <div className="stack-tight" style={{ gap: 10 }}>
+            <span><span className="chip c-leaf">Moje nápady</span></span>
             {ideas.map((i) => (
               <SelectCard key={i.id} selected={order.includes(`idea:${i.id}`)} onToggle={() => toggle(`idea:${i.id}`)}
                 title={i.name} subtitle={i.target_text} />
             ))}
-            <NewIdea
-              onAdd={async (name, type, target) => {
-                await addIdea({ name, type, target_text: target || null, trigger_text: null });
-                await reloadIdeas();
-              }}
-            />
-          </div>
-          <div className="sticky-actions">
-            <button type="button" className="link" onClick={() => setStep(0)}>
-              Zpět
-            </button>
-            <button className="primary" disabled={order.length === 0} onClick={() => setStep(2)}>
-              Dál ({habitsWord(order.length)})
+            <button className="btn ghost dashed" onClick={() => setNewIdea(true)}>
+              <IconPlus size={18} /> Vlastní návyk
             </button>
           </div>
+          {nav(0, 2, `Dál · ${habitsWord(order.length)}`, order.length === 0)}
         </section>
       )}
 
       {step === 2 && (
         <section className="stack">
-          <h2>Seřaď podle priority</h2>
-          <p className="muted small">Nahoře to, na co se těšíš nejvíc. Další návyky ti Lazy bude nabízet v tomhle pořadí.</p>
+          <div className="stack-tight">
+            <h1 className="title" style={{ fontSize: 28 }}>Seřaď podle priority</h1>
+            <p className="muted" style={{ fontWeight: 600 }}>Nahoře to, na co se těšíš nejvíc. Další návyky ti Lazy nabídne v tomhle pořadí.</p>
+          </div>
           <ol className="order-list">
             {order.map((key, i) => (
-              <li key={key} className={i < count ? 'starting' : ''}>
-                <span className="order-num">{i + 1}.</span>
+              <li key={key} className={i < count ? 'order-item starting' : 'order-item'}>
+                <span className="order-num">{i + 1}</span>
                 <span className="order-name">
                   {byKey.get(key)?.name}
-                  <span className="muted small"> · {i < count ? 'začne hned' : 'později'}</span>
+                  <span className="small block" style={{ fontWeight: 600 }}>{i < count ? 'začne zítra' : 'později'}</span>
                 </span>
-                <button className="small-btn" aria-label="Posunout výš" disabled={i === 0} onClick={() => move(i, -1)}>
-                  ↑
+                <button className="icon-btn plain" aria-label="Posunout výš" disabled={i === 0} onClick={() => move(i, -1)}>
+                  <IconUp />
                 </button>
-                <button className="small-btn" aria-label="Posunout níž" disabled={i === order.length - 1} onClick={() => move(i, 1)}>
-                  ↓
+                <button className="icon-btn plain" aria-label="Posunout níž" disabled={i === order.length - 1} onClick={() => move(i, 1)}>
+                  <IconDown />
                 </button>
               </li>
             ))}
           </ol>
-          <div className="row space">
-            <span>Začít hned s</span>
-            <div className="row">
-              <button className="small-btn" aria-label="Méně" disabled={count <= 1} onClick={() => setStartCount(count - 1)}>
-                −
+          <div className="card pad row space">
+            <span style={{ fontWeight: 800 }}>Začít hned s</span>
+            <div className="stepper">
+              <button className="icon-btn plain" aria-label="Méně" disabled={count <= 1} onClick={() => setStartCount(count - 1)}>
+                <IconMinus size={18} />
               </button>
-              <strong aria-live="polite">{habitsWord(count)}</strong>
-              <button className="small-btn" aria-label="Víc" disabled={count >= order.length} onClick={() => setStartCount(count + 1)}>
-                +
+              <strong className="h" style={{ fontSize: 20 }} aria-live="polite">{habitsWord(count)}</strong>
+              <button className="icon-btn plain" aria-label="Víc" disabled={count >= order.length} onClick={() => setStartCount(count + 1)}>
+                <IconPlus size={18} />
               </button>
             </div>
           </div>
-          {count > 2 && <p className="muted small">Víc návyků najednou se drží hůř. Rozhoduješ ty.</p>}
-          <div className="sticky-actions">
-            <button type="button" className="link" onClick={() => setStep(1)}>
-              Zpět
-            </button>
-            <button className="primary" onClick={() => setStep(3)}>
-              Dál
-            </button>
-          </div>
+          {count > 2 && <p className="small muted" style={{ fontWeight: 600 }}>Víc návyků najednou se drží hůř. Rozhoduješ ty.</p>}
+          {nav(1, 3)}
         </section>
       )}
 
       {step === 3 && (
         <section className="stack">
-          <h2>Nastav první {count === 1 ? 'návyk' : 'návyky'}</h2>
-          <p className="muted small">Cíl si uprav podle sebe. Začínají zítra.</p>
+          <div className="stack-tight">
+            <h1 className="title" style={{ fontSize: 28 }}>Nastav první {count === 1 ? 'návyk' : 'návyky'}</h1>
+            <p className="muted" style={{ fontWeight: 600 }}>Cíl si uprav podle sebe. Začínají zítra.</p>
+          </div>
           {order.slice(0, count).map((key) => {
             const d = detail(key);
+            const info = byKey.get(key);
             return (
-              <fieldset key={key} className="card stack-tight full">
-                <legend className="habit-name">{byKey.get(key)?.name}</legend>
-                <label className="full">
-                  Cíl
-                  <input maxLength={160} value={d.target_text} onChange={(e) => setDetail(key, { target_text: e.target.value })} />
-                </label>
-                <label className="full">
-                  Spouštěč (volitelné)
-                  <input maxLength={120} placeholder="po ranní kávě" value={d.trigger_text}
-                    onChange={(e) => setDetail(key, { trigger_text: e.target.value })} />
-                </label>
-                <label className="full">
-                  Připomínka (volitelné)
-                  <input type="time" value={d.reminder_time} onChange={(e) => setDetail(key, { reminder_time: e.target.value })} />
-                </label>
-              </fieldset>
+              <div key={key} className="stack-tight" style={{ gap: 8 }}>
+                <div className="row" style={{ gap: 10 }}>
+                  <HabitIcon name={info?.name ?? ''} category={info?.category} size={40} />
+                  <span className="h" style={{ fontSize: 20, fontWeight: 800 }}>{info?.name}</span>
+                </div>
+                <div className="card rows">
+                  <ValueRow label="Cíl" value={d.target_text} placeholder="Doplnit" onClick={() => setEditing({ key, field: 'target_text' })} />
+                  <ValueRow label="Spouštěč" value={d.trigger_text} placeholder="Volitelné" onClick={() => setEditing({ key, field: 'trigger_text' })} />
+                  <ValueRow label="Připomínka" value={d.reminder_time ? <span className="chip sm c-sun">{d.reminder_time.replace(/^0(\d):/, '$1:')}</span> : null}
+                    placeholder="Vypnutá" onClick={() => setEditing({ key, field: 'reminder_time' })} />
+                </div>
+              </div>
             );
           })}
-          <div className="sticky-actions">
-            <button type="button" className="link" onClick={() => setStep(2)}>
-              Zpět
-            </button>
-            <button className="primary" onClick={() => setStep(4)}>
-              Dál
-            </button>
-          </div>
+          {nav(2, 4)}
         </section>
       )}
 
       {step === 4 && (
         <section className="stack">
-          <h2>Připomínky</h2>
-          <NotificationSetup />
-          <div className="sticky-actions">
-            <button type="button" className="link" onClick={() => setStep(3)}>
-              Zpět
-            </button>
-            <button className="primary" disabled={busy} onClick={finish}>
-              {busy ? 'Ukládám…' : 'Začít'}
-            </button>
+          <h1 className="title" style={{ fontSize: 28 }}>Připomínky</h1>
+          <div className="card pad">
+            <NotificationSetup />
           </div>
+          {nav(3, null)}
         </section>
       )}
 
       {error && <p className="error">{error}</p>}
+
+      {editing && editing.field === 'reminder_time' && (
+        <TimeSheet title="Připomínka" hint={byKey.get(editing.key)?.name} value={detail(editing.key).reminder_time || null}
+          presets={REMINDER_PRESETS} noneLabel="Bez připomínky" onClose={() => setEditing(null)}
+          onSave={(t) => { setDetail(editing.key, { reminder_time: t ?? '' }); setEditing(null); }} />
+      )}
+      {editing && editing.field !== 'reminder_time' && (
+        <TextSheet
+          title={editing.field === 'target_text' ? 'Cíl' : 'Spouštěč'}
+          hint={byKey.get(editing.key)?.name}
+          value={detail(editing.key)[editing.field]}
+          placeholder={editing.field === 'target_text' ? 'Co přesně uděláš' : 'po ranní kávě'}
+          maxLength={editing.field === 'target_text' ? 160 : 120}
+          onClose={() => setEditing(null)}
+          onSave={(v) => { setDetail(editing.key, { [editing.field]: v }); setEditing(null); }}
+        />
+      )}
+      {newIdea && (
+        <TextSheet title="Vlastní návyk" hint="Uloží se do tvých nápadů." value="" placeholder="Např. Čtení 10 minut" maxLength={80} required
+          onClose={() => setNewIdea(false)}
+          onSave={async (name) => {
+            setNewIdea(false);
+            try {
+              await addIdea({ name, type: 'check', target_text: null, trigger_text: null });
+              await reloadIdeas();
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }} />
+      )}
     </main>
   );
 }
@@ -254,52 +266,20 @@ function SelectCard(props: {
   onToggle: () => void;
   title: string;
   subtitle: string | null;
+  category?: string;
   children?: React.ReactNode;
 }) {
   return (
     <div className={props.selected ? 'select-card selected' : 'select-card'}>
       <button className="select-main" aria-pressed={props.selected} onClick={props.onToggle}>
-        <span className="select-box" aria-hidden>
-          {props.selected ? '✓' : ''}
+        <HabitIcon name={props.title} category={props.category} size={40} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="habit-name block">{props.title}</span>
+          {props.subtitle && <span className="habit-sub block">{props.subtitle}</span>}
         </span>
-        <span>
-          <span className="habit-name">{props.title}</span>
-          {props.subtitle && <span className="muted small block">{props.subtitle}</span>}
-        </span>
+        <span className="box" aria-hidden="true">{props.selected && <IconCheck size={16} stroke={3.2} />}</span>
       </button>
       {props.children}
     </div>
-  );
-}
-
-function NewIdea({ onAdd }: { onAdd: (name: string, type: HabitType, target: string) => Promise<void> }) {
-  const [name, setName] = useState('');
-  const [target, setTarget] = useState('');
-  const [withNote, setWithNote] = useState(false);
-  return (
-    <form
-      className="card stack-tight full"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-        await onAdd(name.trim(), withNote ? 'check_note' : 'check', target.trim());
-        setName('');
-        setTarget('');
-        setWithNote(false);
-      }}
-    >
-      <label className="full">
-        Vlastní návyk
-        <input maxLength={80} placeholder="Název" value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <input maxLength={160} placeholder="Cíl, např. 10 minut čtení" value={target} onChange={(e) => setTarget(e.target.value)} />
-      <label className="radio">
-        <input type="checkbox" checked={withNote} onChange={(e) => setWithNote(e.target.checked)} />
-        Zapisovat k němu poznámku
-      </label>
-      <button className="small-btn" disabled={!name.trim()}>
-        Přidat do nápadů
-      </button>
-    </form>
   );
 }

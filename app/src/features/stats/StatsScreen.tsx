@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getStats, type DayStatus, type Stats } from '../../lib/api';
-import { days } from '../../lib/plural';
+import { IconMedal } from '../../ui/icons';
+import { OptionSheet, ValueRow } from '../../ui/Sheet';
 
 const fmt = (iso: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'numeric' }) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString('cs-CZ', { ...opts, timeZone: 'UTC' });
@@ -9,6 +10,8 @@ export function StatsScreen() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [habitFilter, setHabitFilter] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [allBadges, setAllBadges] = useState(false);
 
   useEffect(() => {
     getStats().then(setStats).catch((e) => setError(e.message));
@@ -18,79 +21,93 @@ export function StatsScreen() {
 
   const notes = habitFilter ? stats.notes.filter((n) => n.habit_id === habitFilter) : stats.notes;
   const notedHabits = [...new Map(stats.notes.map((n) => [n.habit_id, n.habit])).entries()];
+  const stableCount = stats.level - 1;
+  const badges = allBadges ? stats.badges : stats.badges.slice(0, 4);
 
   return (
-    <main className="screen stack">
-      <h2>Statistiky</h2>
+    <main className="screen">
+      <h1 className="title">Statistiky</h1>
 
-      <section className="stack-tight full">
-        <h3>Level {stats.level} a odznaky</h3>
-        <p className="small muted">Level = 1 + počet stabilních a zvládnutých návyků.</p>
-        <ul className="badges">
-          {stats.badges.map((b) => (
-            <li key={`${b.code}-${b.name}`} className={b.earned_on ? 'badge earned' : 'badge'}>
-              <span className="badge-icon" aria-hidden>
-                {b.earned_on ? '🏅' : '○'}
-              </span>
-              <span>
-                <span className="badge-name">{b.name}</span>
-                <span className="small muted block">
-                  {b.earned_on ? `získáno ${fmt(b.earned_on)}` : b.threshold ? `série ${days(b.threshold)}` : ''}
-                </span>
-              </span>
+      <section className="card level-card" aria-label="Level a odznaky">
+        <div className="row space">
+          <div>
+            <div className="h" style={{ fontSize: 30, fontWeight: 800, lineHeight: 1 }}>Level {stats.level}</div>
+            <div className="small" style={{ fontWeight: 700, color: '#3e3466' }}>
+              {stableCount === 0 ? 'Level roste s každým stabilním návykem' : `${stableCount} ${stableCount === 1 ? 'stabilní návyk' : stableCount < 5 ? 'stabilní návyky' : 'stabilních návyků'}`}
+            </div>
+          </div>
+          {stats.badges.length > 4 && (
+            <button className="link" onClick={() => setAllBadges(!allBadges)}>
+              {allBadges ? 'Méně' : 'Všechny odznaky'}
+            </button>
+          )}
+        </div>
+        <ul className="badges" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {badges.map((b) => (
+            <li key={`${b.code}-${b.name}`} className="badge">
+              {b.earned_on ? (
+                <span className="medal on"><IconMedal size={28} /></span>
+              ) : (
+                <span className="medal off">{b.threshold}</span>
+              )}
+              <span>{b.name}</span>
+              {b.earned_on && (
+                <span className="small" style={{ fontWeight: 600, color: '#3e3466' }}>{fmt(b.earned_on)}</span>
+              )}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="stack-tight full">
-        <h3>Kalendář</h3>
+      <section className="card pad stack-tight" aria-label="Kalendář">
+        <h2 style={{ fontSize: 20 }}>Kalendář</h2>
         <Calendar calendar={stats.calendar} today={stats.local_date} />
       </section>
 
-      <section className="stack-tight full">
-        <h3>Úspěšnost po týdnech</h3>
-        <p className="small muted">Podíl splněných dní v týdnu, kdy byl návyk aktivní. Čára ukazuje 80 %, hranici pro další návyk.</p>
+      <section className="stack-tight">
+        <h2 style={{ fontSize: 22 }}>Úspěšnost po týdnech</h2>
+        <p className="small muted" style={{ fontWeight: 600 }}>Podíl splněných dní v týdnu. Čára je 80 %, hranice pro další návyk.</p>
         {stats.habits.length === 0 && <p className="muted small">Zatím žádné návyky.</p>}
-        {stats.habits.map((h) => (
-          <WeeklyBars key={h.id} name={h.name} weeks={h.weeks} />
-        ))}
+        <div className="stack" style={{ gap: 12, marginTop: 4 }}>
+          {stats.habits.map((h) => (
+            <WeeklyBars key={h.id} name={h.name} weeks={h.weeks} />
+          ))}
+        </div>
       </section>
 
-      <section className="stack-tight full">
-        <h3>Poznámky</h3>
+      <section className="stack-tight">
+        <h2 style={{ fontSize: 22 }}>Poznámky</h2>
         {notedHabits.length > 1 && (
-          <label className="full">
-            Návyk
-            <select value={habitFilter} onChange={(e) => setHabitFilter(e.target.value)}>
-              <option value="">Všechny</option>
-              {notedHabits.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="card rows">
+            <ValueRow label="Návyk" value={habitFilter ? notedHabits.find(([id]) => id === habitFilter)?.[1] : 'Všechny'}
+              onClick={() => setFilterOpen(true)} />
+          </div>
         )}
-        {notes.length === 0 && <p className="muted small">Zatím žádné poznámky.</p>}
-        <ul className="plain-list notes">
+        {notes.length === 0 && <p className="muted small" style={{ fontWeight: 600 }}>Zatím žádné poznámky.</p>}
+        <ul className="stack-tight" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 10 }}>
           {notes.map((n) => (
-            <li key={`${n.habit_id}-${n.date}`} className="card">
-              <span className="small muted">
-                {fmt(n.date, { day: 'numeric', month: 'long', year: 'numeric' })} · {n.habit}
+            <li key={`${n.habit_id}-${n.date}`} className="card note-item">
+              <span className="small muted" style={{ fontWeight: 700 }}>
+                {fmt(n.date, { day: 'numeric', month: 'long' })} · {n.habit}
               </span>
               <p className="note-text">{n.note}</p>
             </li>
           ))}
         </ul>
       </section>
+
+      {filterOpen && (
+        <OptionSheet title="Poznámky z návyku" value={habitFilter}
+          options={[{ value: '', label: 'Všechny' }, ...notedHabits.map(([id, name]) => ({ value: id, label: name }))]}
+          onClose={() => setFilterOpen(false)} onPick={(v) => { setHabitFilter(v); setFilterOpen(false); }} />
+      )}
     </main>
   );
 }
 
 const STATUS_LABEL: Record<DayStatus, string> = { done: 'splněno', frozen: 'zmrazeno', missed: 'nesplněno', skipped: 'bez návyků' };
 
-// Kalendář: týdny pod sebou (po–ne), barva = stav dne. Legenda je vždy vidět, ne jen barva.
+// Kalendář: týdny pod sebou (po–ne), barva = stav dne, legenda je vždy vidět.
 function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: string }) {
   const byDate = useMemo(() => new Map(calendar.map((c) => [c.date, c])), [calendar]);
   const weeks = useMemo(() => {
@@ -110,35 +127,28 @@ function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: str
     return rows;
   }, [calendar, today]);
 
-  if (weeks.length === 0) return <p className="muted small">Kalendář se naplní po první uzavřené noci.</p>;
+  if (weeks.length === 0) return <p className="muted small" style={{ fontWeight: 600 }}>Kalendář se naplní po první uzavřené noci.</p>;
   return (
     <>
       <div className="cal" role="table" aria-label="Kalendář plnění">
-        <div className="cal-row cal-head" role="row">
-          {['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map((d) => (
-            <span key={d} role="columnheader">
-              {d}
-            </span>
-          ))}
-        </div>
-        {weeks.map((row) => (
-          <div key={row[0]} className="cal-row" role="row">
-            {row.map((date) => {
-              const c = byDate.get(date);
-              const label = c ? `${fmt(date)}: ${STATUS_LABEL[c.status]}, ${c.done} z ${c.active}` : `${fmt(date)}: bez záznamu`;
-              return (
-                <span key={date} role="cell" className={`cal-cell ${c?.status ?? 'none'}${date === today ? ' today' : ''}`} title={label} aria-label={label}>
-                  {Number(date.slice(8))}
-                </span>
-              );
-            })}
-          </div>
+        {['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map((d) => (
+          <span key={d} className="cal-head" role="columnheader">{d}</span>
         ))}
+        {weeks.flat().map((date) => {
+          const c = byDate.get(date);
+          const label = c ? `${fmt(date)}: ${STATUS_LABEL[c.status]}, ${c.done} z ${c.active}` : `${fmt(date)}: bez záznamu`;
+          const cls = date === today ? 'today' : c && c.status !== 'skipped' ? c.status : '';
+          return (
+            <span key={date} role="cell" className={`cal-cell ${cls}`} title={label} aria-label={label}>
+              {Number(date.slice(8))}
+            </span>
+          );
+        })}
       </div>
-      <p className="legend small">
-        <span><i className="cal-cell done" /> splněno</span>
-        <span><i className="cal-cell frozen" /> zmrazeno</span>
-        <span><i className="cal-cell missed" /> nesplněno</span>
+      <p className="legend">
+        <span><i style={{ background: 'var(--leaf)' }} /> splněno</span>
+        <span><i style={{ background: 'var(--sky)' }} /> zmrazeno</span>
+        <span><i /> nesplněno</span>
       </p>
     </>
   );
@@ -147,62 +157,47 @@ function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: str
 // Týdenní sloupce jednoho návyku: jedna řada, jedna barva; detail po klepnutí, tabulka pro čtečky.
 function WeeklyBars({ name, weeks }: { name: string; weeks: { week: string; active: number; done: number }[] }) {
   const [sel, setSel] = useState<number | null>(null);
-  const H = 96;
+  const H = 100;
   const pct = (w: { active: number; done: number }) => (w.active ? Math.round((w.done / w.active) * 100) : null);
   const describe = (w: { week: string; active: number; done: number }) =>
-    w.active ? `týden od ${fmt(w.week)}: ${w.done} z ${w.active} dní (${pct(w)} %)` : `týden od ${fmt(w.week)}: návyk nebyl aktivní`;
+    w.active ? `Týden od ${fmt(w.week)}: ${w.done} z ${w.active} dní (${pct(w)} %)` : `Týden od ${fmt(w.week)}: návyk nebyl aktivní`;
   const lastActive = [...weeks].reverse().find((w) => w.active);
   const shown = sel !== null ? weeks[sel] : lastActive;
 
   return (
-    <figure className="bars-figure card">
-      <figcaption className="habit-name">{name}</figcaption>
-      <p className="small bars-detail" aria-live="polite">
-        {shown ? describe(shown) : 'Zatím bez uzavřených dní'}
-      </p>
-      <div className="bars" style={{ height: H }} onMouseLeave={() => setSel(null)}>
-        <div className="bars-ref" style={{ bottom: H * 0.8 }} aria-hidden>
+    <figure className="card pad bars-figure">
+      <figcaption className="row space">
+        <span className="h" style={{ fontSize: 20, fontWeight: 800 }}>{name}</span>
+        {lastActive && <span className="chip sm c-sun">{pct(lastActive)} % naposledy</span>}
+      </figcaption>
+      <p className="bars-detail" aria-live="polite">{shown ? describe(shown) : 'Zatím bez uzavřených dní'}</p>
+      <div className="bars" onMouseLeave={() => setSel(null)}>
+        <div className="bars-ref" style={{ bottom: H * 0.8 }} aria-hidden="true">
           <span>80 %</span>
         </div>
         {weeks.map((w, i) => {
           const p = pct(w);
           return (
-            <button
-              key={w.week}
-              className={`bar-hit${sel === i ? ' selected' : ''}`}
-              aria-label={describe(w)}
-              onMouseEnter={() => setSel(i)}
-              onFocus={() => setSel(i)}
-              onClick={() => setSel(i)}
-            >
-              {p !== null && <span className="bar" style={{ height: Math.max(2, (H * p) / 100) }} />}
+            <button key={w.week} className={`bar-hit${sel === i ? ' selected' : ''}`} aria-label={describe(w)}
+              onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)} onClick={() => setSel(i)}>
+              {p !== null && <span className="bar" style={{ height: Math.max(3, (H * p) / 100) }} />}
             </button>
           );
         })}
       </div>
-      <div className="bars-axis small muted" aria-hidden>
+      <div className="bars-axis" aria-hidden="true">
         <span>{fmt(weeks[0].week)}</span>
         <span>tento týden</span>
       </div>
-      <details className="research">
+      <details className="research" style={{ padding: 0 }}>
         <summary>Tabulka</summary>
-        <table className="small">
+        <table className="table">
           <thead>
-            <tr>
-              <th>Týden od</th>
-              <th>Splněno</th>
-              <th>Úspěšnost</th>
-            </tr>
+            <tr><th>Týden od</th><th>Splněno</th><th>Úspěšnost</th></tr>
           </thead>
           <tbody>
             {weeks.filter((w) => w.active).map((w) => (
-              <tr key={w.week}>
-                <td>{fmt(w.week)}</td>
-                <td>
-                  {w.done} z {w.active}
-                </td>
-                <td>{pct(w)} %</td>
-              </tr>
+              <tr key={w.week}><td>{fmt(w.week)}</td><td>{w.done} z {w.active}</td><td>{pct(w)} %</td></tr>
             ))}
           </tbody>
         </table>

@@ -10,7 +10,7 @@ export function Lazy({ mood, size = 96 }: { mood: Mood; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={LABEL[mood]}>
       {mood === 'celebrating' && <Confetti />}
-      <circle cx="60" cy="64" r="44" fill={FUR} />
+      <circle cx="60" cy="64" r="44" fill={FUR} stroke="#1C2B33" strokeWidth="3" />
       <ellipse cx="60" cy="67" rx="33" ry="28" fill={FACE} />
       {/* tmavé pruhy kolem očí */}
       <ellipse cx="45" cy="62" rx="12" ry="7" fill={PATCH} transform="rotate(-12 45 62)" />

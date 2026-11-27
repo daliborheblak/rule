@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { chooseNext, listIdeas, type ChoiceItem, type HabitIdea, type NextChoice, type Offer } from '../../lib/api';
 import { Lazy } from '../lazy/Lazy';
 import { ResearchNote } from './ResearchNote';
+import { IconCheck, IconChevron } from '../../ui/icons';
+import { OptionSheet, TextSheet } from '../../ui/Sheet';
+
+const CATEGORY_CLASS: Record<string, string> = {
+  Pohyb: 'c-coral', Spánek: 'c-sky', Mysl: 'c-lilac', Digitální: 'c-sun', Výživa: 'c-leaf', Osobní: 'c-sun', 'Můj nápad': 'c-leaf',
+};
 
 const sameItem = (a: ChoiceItem | null, o: Offer) =>
   !!a && (('library_habit_id' in a && a.library_habit_id === o.library_habit_id) || ('idea_id' in a && a.idea_id === o.idea_id));
@@ -10,7 +16,7 @@ const sameItem = (a: ChoiceItem | null, o: Offer) =>
 // U odemčení jde volbu měnit až do dne odemčení, u výměny návyk hned začíná.
 export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChanged: () => void }) {
   const [ideas, setIdeas] = useState<HabitIdea[]>([]);
-  const [own, setOwn] = useState('');
+  const [sheet, setSheet] = useState<'menu' | 'own' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const swap = choice.kind === 'swap';
@@ -22,9 +28,9 @@ export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChange
   async function pick(item: ChoiceItem) {
     setBusy(true);
     setError(null);
+    setSheet(null);
     try {
       await chooseNext(choice.id, item);
-      setOwn('');
       onChanged();
     } catch (e) {
       setError((e as Error).message);
@@ -35,46 +41,29 @@ export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChange
   const offeredIdeas = new Set(choice.offers.map((o) => o.idea_id).filter(Boolean));
   const otherIdeas = ideas.filter((i) => !offeredIdeas.has(i.id));
   const chosen = choice.chosen;
-  const chosenName =
-    chosen && 'name' in chosen
-      ? chosen.name
-      : chosen && 'idea_id' in chosen
-        ? ideas.find((i) => i.id === chosen.idea_id)?.name
-        : undefined;
+  const chosenOther = chosen && !choice.offers.some((o) => sameItem(chosen, o))
+    ? 'name' in chosen ? chosen.name : 'idea_id' in chosen ? ideas.find((i) => i.id === chosen.idea_id)?.name : undefined
+    : undefined;
 
   return (
-    <section className="card choice" aria-label={swap ? 'Výběr náhradního návyku' : 'Výběr dalšího návyku'}>
-      <div className="lazy">
-        <Lazy mood={choice.mood} size={64} />
-        <p className="bubble">{choice.text}</p>
+    <section className="card qcard" aria-label={swap ? 'Výběr náhradního návyku' : 'Výběr dalšího návyku'}>
+      <div className="lazy-q">
+        <Lazy mood={choice.mood} size={52} />
+        <p style={{ fontSize: 16 }}>{choice.text}</p>
       </div>
-      {!swap && chosen && (
-        <p className="small">
-          Vybráno: <strong>{chosenName ?? choice.offers.find((o) => sameItem(chosen, o))?.name ?? 'z knihovny'}</strong>. Změnit
-          jde až do odemčení.
-        </p>
-      )}
 
-      <ul className="plain-list">
+      <ul className="offer-list">
         {choice.offers.map((o) => {
-          const selected = sameItem(chosen, o);
+          const on = sameItem(chosen, o);
           return (
-            <li key={o.library_habit_id ?? o.idea_id} className={selected ? 'select-card selected' : 'select-card'}>
-              <button
-                className="select-main"
-                aria-pressed={selected}
-                disabled={busy}
-                onClick={() => pick(o.library_habit_id ? { library_habit_id: o.library_habit_id } : { idea_id: o.idea_id! })}
-              >
-                <span className="select-box" aria-hidden>
-                  {selected ? '✓' : ''}
-                </span>
-                <span>
-                  <span className="habit-name">{o.name}</span>
-                  <span className="muted small block">
-                    {o.category}
-                    {o.target_text ? ` · ${o.target_text}` : ''}
-                  </span>
+            <li key={o.library_habit_id ?? o.idea_id} className={on ? 'offer on' : 'offer'}>
+              <button className="offer-main" aria-pressed={on} disabled={busy}
+                onClick={() => pick(o.library_habit_id ? { library_habit_id: o.library_habit_id } : { idea_id: o.idea_id! })}>
+                <span className="box">{on && <IconCheck size={16} stroke={3.2} />}</span>
+                <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <span style={{ fontSize: 16, fontWeight: 800 }}>{o.name}</span>
+                  {o.target_text && <span className="habit-sub">{o.target_text}</span>}
+                  <span><span className={`chip sm ${CATEGORY_CLASS[o.category] ?? ''}`}>{o.category}</span></span>
                 </span>
               </button>
               <ResearchNote note={o.research_note} evidence={o.evidence} sourceText={o.source_text} sourceUrl={o.source_url} />
@@ -83,31 +72,31 @@ export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChange
         })}
       </ul>
 
-      <details className="research">
-        <summary>Vlastní nebo ze zásobníku</summary>
-        <div className="stack-tight full">
-          {otherIdeas.map((i) => (
-            <button key={i.id} className="list-item" disabled={busy} onClick={() => pick({ idea_id: i.id })}>
-              <span>{i.name}</span>
-              <span className="muted small">{i.target_text}</span>
-            </button>
-          ))}
-          <form
-            className="row full"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (own.trim()) pick({ name: own.trim() });
-            }}
-          >
-            <input maxLength={80} placeholder="Vlastní návyk" value={own} onChange={(e) => setOwn(e.target.value)} />
-            <button className="small-btn" disabled={busy || !own.trim()}>
-              Vybrat
-            </button>
-          </form>
-        </div>
-      </details>
-      {swap && <p className="small muted">Vybraný návyk začne zítra místo toho, který nešel.</p>}
+      {chosenOther && (
+        <p className="small" style={{ fontWeight: 700 }}>
+          Vybráno: <strong>{chosenOther}</strong>
+        </p>
+      )}
+      <button className="btn dashed ghost" style={{ justifyContent: 'space-between' }} disabled={busy} onClick={() => setSheet('menu')}>
+        Vlastní nebo ze zásobníku <IconChevron />
+      </button>
+      {!swap && chosen && <p className="small muted" style={{ fontWeight: 600 }}>Volbu můžeš změnit až do odemčení.</p>}
+      {swap && <p className="small muted" style={{ fontWeight: 600 }}>Vybraný návyk začne zítra místo toho, který nešel.</p>}
       {error && <p className="error small">{error}</p>}
+
+      {sheet === 'menu' && (
+        <OptionSheet
+          title="Vlastní nebo ze zásobníku"
+          value=""
+          options={[...otherIdeas.map((i) => ({ value: i.id, label: i.name, sub: i.target_text ?? undefined })), { value: '__own', label: 'Napsat vlastní návyk…' }]}
+          onClose={() => setSheet(null)}
+          onPick={(v) => (v === '__own' ? setSheet('own') : pick({ idea_id: v }))}
+        />
+      )}
+      {sheet === 'own' && (
+        <TextSheet title="Vlastní návyk" value="" placeholder="Např. Čtení 10 minut" maxLength={80} required
+          onClose={() => setSheet(null)} onSave={(name) => pick({ name })} />
+      )}
     </section>
   );
 }

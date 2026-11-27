@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   addIdea,
   createHabit,
@@ -16,34 +16,31 @@ import {
   type HabitType,
 } from '../../lib/api';
 import { days } from '../../lib/plural';
+import { IconBack, IconDown, IconPlus, IconShrink, IconUp, SuccessRing } from '../../ui/icons';
+import { OptionSheet, REMINDER_PRESETS, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
 
-const TYPE_LABEL: Record<HabitType, string> = {
-  check: 'Odškrtnutí',
-  check_note: 'Odškrtnutí s poznámkou',
-  quantity: 'Množství',
-};
+const TYPE_LABEL: Record<HabitType, string> = { check: 'Odškrtnutí', check_note: 'S poznámkou', quantity: 'Množství' };
 
-const STATE_LABEL: Record<HabitState, string> = {
-  planned: 'Naplánovaný',
-  learning: 'V učení',
-  stable: 'Stabilní',
-  mastered: 'Zvládnutý',
-  paused: 'Pozastavený',
-  archived: 'Ukončený',
+const STATE: Record<HabitState, { label: string; cls: string }> = {
+  planned: { label: 'Naplánovaný', cls: '' },
+  learning: { label: 'V učení', cls: 'c-sun' },
+  stable: { label: 'Stabilní', cls: 'c-leaf' },
+  mastered: { label: 'Zvládnutý', cls: 'c-lilac' },
+  paused: { label: 'Pozastavený', cls: 'c-sky' },
+  archived: { label: 'Ukončený', cls: '' },
 };
 
 const ACTIVE: HabitState[] = ['learning', 'stable', 'mastered'];
-
-function successText(s: HabitStat | undefined) {
-  if (!s || s.active_days === 0) return null;
-  return `${Math.round((s.done_days / s.active_days) * 100)} %`;
-}
+const pctOf = (s?: HabitStat) => (s && s.active_days ? Math.round((s.done_days / s.active_days) * 100) : null);
+const hhmm = (t: string | null) => (t ? t.slice(0, 5).replace(/^0(\d):/, '$1:') : null);
 
 export function HabitsScreen() {
   const [items, setItems] = useState<Habit[] | null>(null);
   const [stats, setStats] = useState<Record<string, HabitStat>>({});
   const [ideas, setIdeas] = useState<HabitIdea[]>([]);
-  const [editing, setEditing] = useState<Habit | 'new' | null>(null);
+  const [open, setOpen] = useState<string | 'new' | null>(null);
+  const [showOther, setShowOther] = useState(false);
+  const [ideaSheet, setIdeaSheet] = useState<HabitIdea | 'new' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -52,6 +49,7 @@ export function HabitsScreen() {
       setItems(h);
       setStats(Object.fromEntries(s.map((x) => [x.habit_id, x])));
       setIdeas(i);
+      setError(null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -60,31 +58,36 @@ export function HabitsScreen() {
     load();
   }, [load]);
 
-  async function run(fn: () => Promise<void>, close = true) {
+  async function run(fn: () => Promise<void>) {
     try {
       await fn();
-      if (close) setEditing(null);
-      setError(null);
       await load();
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
-  if (editing) {
+  const current = items?.find((h) => h.id === open);
+  if (open === 'new') {
     return (
-      <main className="screen">
-        <HabitForm
-          habit={editing === 'new' ? null : editing}
-          stat={editing === 'new' ? undefined : stats[editing.id]}
-          nextPriority={(items?.reduce((m, h) => Math.max(m, h.priority), 0) ?? 0) + 1}
-          onCancel={() => setEditing(null)}
-          onSubmit={(input) => run(() => (editing === 'new' ? createHabit(input) : updateHabit(editing.id, input)))}
-          onState={(state) => editing !== 'new' && run(() => updateHabit(editing.id, { state }))}
-          onShrink={(text) => editing !== 'new' && run(() => shrinkHabit(editing.id, text))}
-        />
-        {error && <p className="error">{error}</p>}
-      </main>
+      <NewHabit
+        nextPriority={(items?.reduce((m, h) => Math.max(m, h.priority), 0) ?? 0) + 1}
+        onBack={() => setOpen(null)}
+        onCreate={(input) => run(async () => { await createHabit(input); setOpen(null); })}
+        error={error}
+      />
+    );
+  }
+  if (current) {
+    return (
+      <HabitDetail
+        habit={current}
+        stat={stats[current.id]}
+        onBack={() => setOpen(null)}
+        onPatch={(patch) => run(() => updateHabit(current.id, patch))}
+        onShrink={(text) => run(() => shrinkHabit(current.id, text))}
+        error={error}
+      />
     );
   }
 
@@ -94,212 +97,244 @@ export function HabitsScreen() {
   return (
     <main className="screen">
       <div className="row space">
-        <h2>Návyky</h2>
-        <button className="primary small-btn" onClick={() => setEditing('new')}>
-          Nový návyk
+        <h1 className="title">Návyky</h1>
+        <button className="icon-btn sun" aria-label="Nový návyk" onClick={() => setOpen('new')}>
+          <IconPlus />
         </button>
       </div>
       {error && <p className="error">{error}</p>}
       {!items && <p className="muted">Načítám…</p>}
-      <HabitList items={active} stats={stats} onOpen={setEditing} />
+      {items && active.length === 0 && <p className="muted" style={{ fontWeight: 600 }}>Začni jedním malým návykem. Stačí málo.</p>}
+
+      {active.length > 0 && <HabitRows items={active} stats={stats} onOpen={setOpen} />}
+
       {other.length > 0 && (
         <>
-          <h3 className="muted">Pozastavené a ukončené</h3>
-          <HabitList items={other} stats={stats} onOpen={setEditing} />
+          <button className="btn ghost dashed" style={{ justifyContent: 'space-between' }} aria-expanded={showOther} onClick={() => setShowOther(!showOther)}>
+            Pozastavené a ukončené · {other.length}
+            {showOther ? <IconUp /> : <IconDown />}
+          </button>
+          {showOther && <HabitRows items={other} stats={stats} onOpen={setOpen} />}
         </>
       )}
 
-      <h3>Zásobník nápadů</h3>
-      <p className="muted small">Návyky, ke kterým se chceš dostat. Lazy ti je nabídne, až přijde čas na další.</p>
-      <ul className="plain-list">
-        {ideas.map((i) => (
-          <li key={i.id} className="list-item static">
-            <span>
+      <section className="stack-tight" style={{ marginTop: 6 }}>
+        <h2 style={{ fontSize: 22 }}>Zásobník nápadů</h2>
+        <p className="small muted" style={{ fontWeight: 600 }}>Lazy ti je nabídne, až přijde čas na další návyk.</p>
+        <div className="ideas" style={{ marginTop: 4 }}>
+          {ideas.map((i, n) => (
+            <button key={i.id} className={`idea ${['c-lilac', 'c-sky', 'c-coral', 'c-sun', 'c-leaf'][n % 5]}`} onClick={() => setIdeaSheet(i)}>
               {i.name}
-              {i.target_text && <span className="muted small block">{i.target_text}</span>}
-            </span>
-            <button className="link small" onClick={() => confirm(`Smazat nápad „${i.name}“?`) && run(() => deleteIdea(i.id), false)}>
-              Smazat
+              {i.target_text && <span style={{ fontWeight: 600 }}>· {i.target_text}</span>}
             </button>
-          </li>
-        ))}
-      </ul>
-      <IdeaForm onAdd={(idea) => run(() => addIdea(idea), false)} />
+          ))}
+          <button className="idea" style={{ borderStyle: 'dashed', boxShadow: 'none', background: 'transparent' }} onClick={() => setIdeaSheet('new')}>
+            <IconPlus size={16} /> Nápad
+          </button>
+        </div>
+      </section>
+
+      {ideaSheet === 'new' && (
+        <TextSheet title="Nový nápad" hint="Třeba „Čtení 10 minut“." value="" maxLength={80} required placeholder="Název návyku"
+          onClose={() => setIdeaSheet(null)}
+          onSave={(name) => { setIdeaSheet(null); run(() => addIdea({ name, type: 'check', target_text: null, trigger_text: null })); }} />
+      )}
+      {ideaSheet && ideaSheet !== 'new' && (
+        <OptionSheet title={ideaSheet.name} hint={ideaSheet.target_text ?? undefined} value=""
+          options={[{ value: 'delete', label: 'Smazat nápad' }, { value: 'keep', label: 'Nechat v zásobníku' }]}
+          onClose={() => setIdeaSheet(null)}
+          onPick={(v) => {
+            const idea = ideaSheet;
+            setIdeaSheet(null);
+            if (v === 'delete') run(() => deleteIdea(idea.id));
+          }} />
+      )}
     </main>
   );
 }
 
-function HabitList({ items, stats, onOpen }: { items: Habit[]; stats: Record<string, HabitStat>; onOpen: (h: Habit) => void }) {
+function HabitRows({ items, stats, onOpen }: { items: Habit[]; stats: Record<string, HabitStat>; onOpen: (id: string) => void }) {
   return (
-    <ul className="plain-list">
-      {items.map((h) => {
-        const success = successText(stats[h.id]);
-        return (
-          <li key={h.id}>
-            <button className="list-item" onClick={() => onOpen(h)}>
-              <span>
-                {h.name}
-                {h.target_text && <span className="muted small block">{h.target_text}</span>}
-              </span>
-              <span className="muted small right">
-                {STATE_LABEL[h.state]}
-                {success && <span className="block">{success}</span>}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="card rows">
+      {items.map((h) => (
+        <button key={h.id} className="list-row" onClick={() => onOpen(h.id)}>
+          <SuccessRing pct={pctOf(stats[h.id])} />
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="habit-name block">{h.name}</span>
+            {h.target_text && <span className="habit-sub block">{h.target_text}{h.shrunk_from ? ' · zmenšeno' : ''}</span>}
+          </span>
+          <span className={`chip sm ${STATE[h.state].cls}`}>{STATE[h.state].label}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
-function IdeaForm({ onAdd }: { onAdd: (i: Omit<HabitIdea, 'id'>) => void }) {
-  const [name, setName] = useState('');
-  const [target, setTarget] = useState('');
-  return (
-    <form
-      className="row wrap idea-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!name.trim()) return;
-        onAdd({ name: name.trim(), type: 'check', target_text: target.trim() || null, trigger_text: null });
-        setName('');
-        setTarget('');
-      }}
-    >
-      <input maxLength={80} placeholder="Nový nápad" value={name} onChange={(e) => setName(e.target.value)} />
-      <input maxLength={160} placeholder="Cíl (volitelné)" value={target} onChange={(e) => setTarget(e.target.value)} />
-      <button className="small-btn" disabled={!name.trim()}>
-        Přidat
-      </button>
-    </form>
-  );
+type Field = 'name' | 'target' | 'trigger' | 'reminder' | 'type' | 'shrink' | null;
+
+function FieldSheets(props: {
+  field: Field;
+  values: { name: string; target: string | null; trigger: string | null; reminder: string | null; type: HabitType };
+  onClose: () => void;
+  onSave: (patch: Partial<HabitInput>) => void;
+  onShrink?: (text: string) => void;
+}) {
+  const { field, values, onClose, onSave } = props;
+  if (field === 'name')
+    return <TextSheet title="Název" value={values.name} maxLength={80} required placeholder="Sklenice vody ráno" onClose={onClose}
+      onSave={(v) => onSave({ name: v })} />;
+  if (field === 'target')
+    return <TextSheet title="Cíl" hint="Konkrétní a malý, třeba „1 sklenice hned po probuzení“." value={values.target ?? ''} maxLength={160}
+      placeholder="Co přesně uděláš" onClose={onClose} onSave={(v) => onSave({ target_text: v || null })} />;
+  if (field === 'trigger')
+    return <TextSheet title="Spouštěč" hint="Na co návyk navážeš." value={values.trigger ?? ''} maxLength={120} placeholder="po ranní kávě"
+      onClose={onClose} onSave={(v) => onSave({ trigger_text: v || null })} />;
+  if (field === 'reminder')
+    return <TimeSheet title="Připomínka" hint="Lazy se ozve jen, když návyk ještě nebude odškrtnutý." value={values.reminder?.slice(0, 5) ?? null}
+      presets={REMINDER_PRESETS} noneLabel="Bez připomínky" onClose={onClose} onSave={(v) => onSave({ reminder_time: v })} />;
+  if (field === 'type')
+    return <OptionSheet title="Zapisování" value={values.type} onClose={onClose} onPick={(v) => onSave({ type: v })}
+      options={[
+        { value: 'check' as HabitType, label: 'Odškrtnutí', sub: 'Jedno klepnutí' },
+        { value: 'check_note' as HabitType, label: 'S poznámkou', sub: 'Hotovo + krátký text, třeba co to bylo' },
+      ]} />;
+  if (field === 'shrink' && props.onShrink)
+    return <TextSheet title="Zmenšit cíl" hint={`Teď: ${values.target ?? values.name}. Okno 14 dní začne znovu.`} value={values.target ?? ''}
+      maxLength={160} required onClose={onClose} onSave={props.onShrink} />;
+  return null;
 }
 
-function HabitForm(props: {
-  habit: Habit | null;
+function HabitDetail(props: {
+  habit: Habit;
   stat: HabitStat | undefined;
-  nextPriority: number;
-  onCancel: () => void;
-  onSubmit: (input: HabitInput) => void;
-  onState: (s: HabitState) => void;
+  onBack: () => void;
+  onPatch: (patch: Partial<HabitInput & { state: HabitState }>) => void;
   onShrink: (text: string) => void;
+  error: string | null;
 }) {
   const h = props.habit;
-  const [name, setName] = useState(h?.name ?? '');
-  const [type, setType] = useState<HabitType>(h?.type ?? 'check');
-  const [target, setTarget] = useState(h?.target_text ?? '');
-  const [trigger, setTrigger] = useState(h?.trigger_text ?? '');
-  const [reminder, setReminder] = useState(h?.reminder_time?.slice(0, 5) ?? '');
-  const [shrinking, setShrinking] = useState(false);
-  const [smaller, setSmaller] = useState(h?.target_text ?? '');
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    props.onSubmit({
-      name: name.trim(),
-      type,
-      target_text: target.trim() || null,
-      trigger_text: trigger.trim() || null,
-      reminder_time: reminder || null,
-      priority: h?.priority ?? props.nextPriority,
-    });
-  }
-
-  const success = successText(props.stat);
+  const [field, setField] = useState<Field>(null);
+  const pct = pctOf(props.stat);
+  const isActive = ACTIVE.includes(h.state);
 
   return (
-    <form className="stack" onSubmit={submit}>
-      <h2>{h ? 'Upravit návyk' : 'Nový návyk'}</h2>
-      {h && (
-        <p className="muted small">
-          Úspěšnost za posledních {days(props.stat?.window_days ?? 14)}: {success ?? 'zatím bez dat'}
-          {props.stat && props.stat.active_days > 0 && ` (${props.stat.done_days} z ${props.stat.active_days})`}
-          {h.shrunk_from && <span className="block">Zmenšeno z: {h.shrunk_from}</span>}
-        </p>
-      )}
-      <label>
-        Název
-        <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Sklenice vody ráno" />
-      </label>
-      <label>
-        Cíl (volitelné)
-        <input maxLength={160} value={target} onChange={(e) => setTarget(e.target.value)} placeholder="1 sklenice hned po probuzení" />
-      </label>
-      <label>
-        Spouštěč (volitelné)
-        <input maxLength={120} value={trigger} onChange={(e) => setTrigger(e.target.value)} placeholder="po ranní kávě" />
-      </label>
-      <label>
-        Připomínka (volitelné)
-        <div className="row">
-          <input type="time" value={reminder} onChange={(e) => setReminder(e.target.value)} />
-          {reminder && (
-            <button type="button" className="link" onClick={() => setReminder('')}>
-              Bez připomínky
-            </button>
-          )}
-        </div>
-      </label>
-      <fieldset>
-        <legend>Jak se zapisuje</legend>
-        {(['check', 'check_note'] as HabitType[]).map((t) => (
-          <label key={t} className="radio">
-            <input type="radio" name="type" checked={type === t} onChange={() => setType(t)} />
-            {TYPE_LABEL[t]}
-          </label>
-        ))}
-      </fieldset>
-      {!h && <p className="muted small">Do série se nový návyk počítá od zítřka.</p>}
-      <div className="row">
-        <button className="primary">Uložit</button>
-        <button type="button" className="link" onClick={props.onCancel}>
-          Zpět
+    <main className="screen">
+      <div className="row" style={{ gap: 12 }}>
+        <button className="icon-btn plain" aria-label="Zpět na návyky" onClick={props.onBack}>
+          <IconBack />
         </button>
+        <h1 className="title" style={{ fontSize: 30, overflowWrap: 'anywhere' }}>{h.name}</h1>
       </div>
 
-      {h && (
-        <div className="stack state-actions">
-          <p className="muted small">Stav: {STATE_LABEL[h.state]}</p>
-          {ACTIVE.includes(h.state) && !shrinking && (
-            <button type="button" onClick={() => setShrinking(true)}>
-              Zmenšit
-            </button>
-          )}
-          {shrinking && (
-            <div className="card stack-tight full">
-              <label className="full">
-                Nový, menší cíl
-                <input autoFocus maxLength={160} value={smaller} onChange={(e) => setSmaller(e.target.value)} />
-              </label>
-              <span className="small muted">Okno úspěšnosti 14 dní začne znovu.</span>
-              <div className="row">
-                <button type="button" className="primary small-btn" disabled={!smaller.trim()} onClick={() => props.onShrink(smaller.trim())}>
-                  Zmenšit
-                </button>
-                <button type="button" className="link" onClick={() => setShrinking(false)}>
-                  Zpět
-                </button>
-              </div>
-            </div>
-          )}
-          {ACTIVE.includes(h.state) && (
-            <button type="button" onClick={() => props.onState('paused')}>
+      <section className="card detail-hero">
+        <SuccessRing pct={pct} size={96} label={pct === null ? 'Zatím bez dat' : `Úspěšnost ${pct} procent`} />
+        <div className="stack-tight">
+          <span style={{ fontWeight: 800 }}>
+            {props.stat && props.stat.active_days ? `${props.stat.done_days} z ${props.stat.active_days} dní` : 'Zatím bez uzavřených dní'}
+          </span>
+          <span className="small" style={{ fontWeight: 600 }}>za posledních {days(props.stat?.window_days ?? 14)}</span>
+          <span className="row wrap" style={{ gap: 6 }}>
+            <span className={`chip sm ${STATE[h.state].cls}`}>{STATE[h.state].label}</span>
+            {h.shrunk_from && <span className="chip sm">Zmenšeno z: {h.shrunk_from}</span>}
+          </span>
+        </div>
+      </section>
+
+      <div className="card rows">
+        <ValueRow label="Cíl" value={h.target_text} placeholder="Doplnit" onClick={() => setField('target')} />
+        <ValueRow label="Spouštěč" value={h.trigger_text} placeholder="Doplnit" onClick={() => setField('trigger')} />
+        <ValueRow label="Připomínka" value={h.reminder_time ? <span className="chip sm c-sun">{hhmm(h.reminder_time)}</span> : null}
+          placeholder="Vypnutá" onClick={() => setField('reminder')} />
+        <ValueRow label="Zapisování" value={TYPE_LABEL[h.type]} onClick={() => setField('type')} />
+        <ValueRow label="Název" value={h.name} onClick={() => setField('name')} />
+      </div>
+
+      {props.error && <p className="error">{props.error}</p>}
+
+      <div className="stack-tight" style={{ gap: 12 }}>
+        {isActive && (
+          <button className="btn sun block" onClick={() => setField('shrink')}>
+            <IconShrink /> Zmenšit cíl
+          </button>
+        )}
+        <div className="row" style={{ gap: 12 }}>
+          {isActive && (
+            <button className="btn" style={{ flex: 1 }} onClick={() => props.onPatch({ state: 'paused' })}>
               Pozastavit
             </button>
           )}
           {(h.state === 'paused' || h.state === 'archived') && (
-            <button type="button" onClick={() => props.onState('learning')}>
-              Obnovit (počítá se od zítřka)
+            <button className="btn primary" style={{ flex: 1 }} onClick={() => props.onPatch({ state: 'learning' })}>
+              Obnovit
             </button>
           )}
           {h.state !== 'archived' && (
-            <button type="button" className="danger" onClick={() => confirm('Ukončit návyk? Historie zůstane.') && props.onState('archived')}>
+            <button className="btn danger" style={{ flex: 1 }}
+              onClick={() => confirm(`Ukončit „${h.name}“? Zmizí z Dneška, historie zůstane.`) && props.onPatch({ state: 'archived' })}>
               Ukončit
             </button>
           )}
         </div>
-      )}
-    </form>
+        <p className="small muted center" style={{ fontWeight: 600 }}>
+          {h.state === 'paused' || h.state === 'archived' ? 'Obnovený návyk se počítá od zítřka.' : 'Ukončený návyk zmizí z Dneška, historie zůstane.'}
+        </p>
+      </div>
+
+      <FieldSheets
+        field={field}
+        values={{ name: h.name, target: h.target_text, trigger: h.trigger_text, reminder: h.reminder_time, type: h.type }}
+        onClose={() => setField(null)}
+        onSave={(patch) => { setField(null); props.onPatch(patch); }}
+        onShrink={(text) => { setField(null); props.onShrink(text); }}
+      />
+    </main>
+  );
+}
+
+function NewHabit(props: { nextPriority: number; onBack: () => void; onCreate: (input: HabitInput) => void; error: string | null }) {
+  const [v, setV] = useState({ name: '', target: null as string | null, trigger: null as string | null, reminder: null as string | null, type: 'check' as HabitType });
+  const [field, setField] = useState<Field>('name');
+
+  return (
+    <main className="screen">
+      <div className="row" style={{ gap: 12 }}>
+        <button className="icon-btn plain" aria-label="Zpět na návyky" onClick={props.onBack}>
+          <IconBack />
+        </button>
+        <h1 className="title" style={{ fontSize: 30 }}>Nový návyk</h1>
+      </div>
+
+      <div className="card rows">
+        <ValueRow label="Název" value={v.name} placeholder="Doplnit" onClick={() => setField('name')} />
+        <ValueRow label="Cíl" value={v.target} placeholder="Volitelné" onClick={() => setField('target')} />
+        <ValueRow label="Spouštěč" value={v.trigger} placeholder="Volitelné" onClick={() => setField('trigger')} />
+        <ValueRow label="Připomínka" value={v.reminder ? <span className="chip sm c-sun">{hhmm(v.reminder)}</span> : null}
+          placeholder="Vypnutá" onClick={() => setField('reminder')} />
+        <ValueRow label="Zapisování" value={TYPE_LABEL[v.type]} onClick={() => setField('type')} />
+      </div>
+      <p className="small muted" style={{ fontWeight: 600 }}>Do série se nový návyk počítá od zítřka.</p>
+      {props.error && <p className="error">{props.error}</p>}
+      <button className="btn primary block" disabled={!v.name.trim()}
+        onClick={() => props.onCreate({ name: v.name, type: v.type, target_text: v.target, trigger_text: v.trigger, reminder_time: v.reminder, priority: props.nextPriority })}>
+        Vytvořit návyk
+      </button>
+
+      <FieldSheets
+        field={field}
+        values={v}
+        onClose={() => setField(null)}
+        onSave={(patch) => {
+          setField(null);
+          setV((s) => ({
+            ...s,
+            ...(patch.name !== undefined && { name: patch.name }),
+            ...(patch.target_text !== undefined && { target: patch.target_text }),
+            ...(patch.trigger_text !== undefined && { trigger: patch.trigger_text }),
+            ...(patch.reminder_time !== undefined && { reminder: patch.reminder_time }),
+            ...(patch.type !== undefined && { type: patch.type }),
+          }));
+        }}
+      />
+    </main>
   );
 }

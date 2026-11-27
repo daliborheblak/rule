@@ -9,8 +9,8 @@ export function ResearchNote(props: {
   return (
     <details className="research">
       <summary>Co říká výzkum</summary>
-      <p className="small">{props.note}</p>
-      <p className="small muted">
+      <p style={{ fontWeight: 600 }}>{props.note}</p>
+      <p className="small muted" style={{ fontWeight: 600 }}>
         {props.evidence}
         {props.sourceText && (
           <>
