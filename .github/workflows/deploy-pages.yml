@@ -63,13 +63,14 @@ jobs:
           list=$(supabase migration list "${db[@]}")
           echo "$list"
           for v in 20261127000100 20261127000200 20261127000300; do
-            if ! echo "$list" | awk -F'|' -v v="$v" '{gsub(/ /,"",$1); gsub(/ /,"",$2)} $1==v && $2==v {f=1} END {exit !f}'; then
-              supabase migration repair --status applied "$v" "${db[@]}"
+            # CLI obaluje hodnoty do `…`, proto se odstraňují mezery i zpětné uvozovky
+            if ! echo "$list" | awk -F'|' -v v="$v" '{gsub(/[ `]/,"",$1); gsub(/[ `]/,"",$2)} $1==v && $2==v {f=1} END {exit !f}'; then
+              supabase migration repair --status applied "$v" "${db[@]}" --yes
             fi
           done
       - name: Migrace databáze
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
-        run: supabase db push --db-url "$SUPABASE_DB_URL"
+        run: supabase db push --db-url "$SUPABASE_DB_URL" --yes
       - name: Klíče pro Web Push
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         env:
