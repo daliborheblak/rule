@@ -5,7 +5,7 @@ import { Lazy } from '../lazy/Lazy';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 import { ResearchNote } from '../progress/ResearchNote';
 import { HabitIcon, IconCheck, IconDown, IconMinus, IconPlus, IconUp } from '../../ui/icons';
-import { REMINDER_PRESETS, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
+import { REMINDER_PRESETS, Sheet, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
 
 type Key = `lib:${string}` | `idea:${string}`;
 interface Details {
@@ -29,6 +29,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [details, setDetails] = useState<Record<string, Details>>({});
   const [editing, setEditing] = useState<{ key: Key; field: keyof Details } | null>(null);
   const [newIdea, setNewIdea] = useState(false);
+  const [renumber, setRenumber] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,6 +50,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     setOrder((o) => {
       const n = [...o];
       [n[i], n[i + d]] = [n[i + d], n[i]];
+      return n;
+    });
+  const moveTo = (from: number, to: number) =>
+    setOrder((o) => {
+      const n = [...o];
+      const [item] = n.splice(from, 1);
+      n.splice(to, 0, item);
       return n;
     });
   const detail = (key: Key): Details => details[key] ?? { target_text: byKey.get(key)?.target ?? '', trigger_text: '', reminder_time: '' };
@@ -157,10 +165,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <ol className="order-list">
             {order.map((key, i) => (
               <li key={key} className={i < count ? 'order-item starting' : 'order-item'}>
-                <span className="order-num">{i + 1}</span>
+                <button type="button" className="order-num" aria-label={`Pořadí ${i + 1}, změnit`} onClick={() => setRenumber(i)}>
+                  {i + 1}
+                </button>
                 <span className="order-name">
                   {byKey.get(key)?.name}
-                  <span className="small block" style={{ fontWeight: 600 }}>{i < count ? 'začne zítra' : 'později'}</span>
+                  <span className="block" style={{ marginTop: 4 }}>
+                    <span className={`chip sm ${i < count ? 'c-leaf' : ''}`}>{i < count ? 'začne zítra' : 'později'}</span>
+                  </span>
                 </span>
                 <button className="icon-btn plain" aria-label="Posunout výš" disabled={i === 0} onClick={() => move(i, -1)}>
                   <IconUp />
@@ -244,6 +256,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           onSave={(v) => { setDetail(editing.key, { [editing.field]: v }); setEditing(null); }}
         />
       )}
+      {renumber !== null && order[renumber] && (
+        <PositionSheet name={byKey.get(order[renumber])?.name ?? ''} current={renumber + 1} max={order.length}
+          onClose={() => setRenumber(null)}
+          onSave={(pos) => { moveTo(renumber, pos - 1); setRenumber(null); }} />
+      )}
       {newIdea && (
         <TextSheet title="Vlastní návyk" hint="Uloží se do tvých nápadů." value="" placeholder="Např. Čtení 10 minut" maxLength={80} required
           onClose={() => setNewIdea(false)}
@@ -258,6 +275,28 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           }} />
       )}
     </main>
+  );
+}
+
+// Pořadí napsané číslem místo posouvání šipkami.
+function PositionSheet(props: { name: string; current: number; max: number; onSave: (pos: number) => void; onClose: () => void }) {
+  const [v, setV] = useState(String(props.current));
+  const n = Number(v);
+  const valid = /^\d+$/.test(v) && n >= 1 && n <= props.max;
+  return (
+    <Sheet title="Pořadí" hint={props.name} onClose={props.onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (valid) props.onSave(n); }}>
+        <input className="input" inputMode="numeric" pattern="[0-9]*" autoFocus maxLength={3} value={v}
+          onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value.trim())} aria-label={`Pořadí od 1 do ${props.max}`} />
+        <p className={valid || !v ? 'small muted' : 'error small'} style={{ marginTop: -8, fontWeight: 600 }}>
+          Napiš číslo od 1 do {props.max}. Ostatní návyky se posunou.
+        </p>
+        <div className="row" style={{ gap: 12 }}>
+          <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={props.onClose}>Zrušit</button>
+          <button type="submit" className="btn primary" style={{ flex: 1 }} disabled={!valid}>Uložit</button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 

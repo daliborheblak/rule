@@ -409,7 +409,10 @@ textarea.input { resize: none; line-height: 1.35; }
 .order-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .order-item { display: flex; align-items: center; gap: 4px; padding: 6px 4px 6px 12px; border: 1.5px solid var(--edge); border-radius: 16px; background: var(--card); }
 .order-item.starting { background: var(--leaf-wash); border-color: var(--leaf-edge); }
-.order-num { font-family: var(--display); font-weight: 800; font-size: 20px; width: 1.4em; }
+.order-num {
+  flex: none; width: 40px; height: 40px; padding: 0; border: 2px solid var(--edge-strong); border-radius: 10px; background: var(--card);
+  font-family: var(--display); font-weight: 800; font-size: 20px; display: grid; place-items: center; margin-right: 6px;
+}
 .order-name { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .sticky-actions {

@@ -14,9 +14,12 @@ export function Sheet(props: { title: string; hint?: string; onClose: () => void
       document.body.style.overflow = prev;
     };
   }, [props]);
+  const kb = useKeyboardInset();
   return (
-    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={id}>
+    <div className="sheet-backdrop" style={kb.inset ? { bottom: kb.inset } : undefined}
+      onClick={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={id}
+        style={kb.inset ? { maxHeight: kb.height - 12, paddingBottom: 16 } : undefined}>
         <div className="sheet-handle" aria-hidden="true" />
         <div className="sheet-head">
           <div>
@@ -31,6 +34,29 @@ export function Sheet(props: { title: string; hint?: string; onClose: () => void
       </div>
     </div>
   );
+}
+
+// iPhone při otevřené klávesnici nezmenší stránku, jen viditelnou část (visualViewport).
+// Panel přilepený ke spodku by tak zmizel pod klávesnicí; vrací, o kolik ho zvednout.
+function useKeyboardInset() {
+  const [state, setState] = useState({ inset: 0, height: 0 });
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const inset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+      // spodek panelu = spodek viditelné části (i když Safari viditelnou část posune)
+      setState({ inset: inset > 80 ? inset : 0, height: Math.round(vv.height) });
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return state;
 }
 
 // Řádek s hodnotou místo formulářového pole; klepnutí otevře editor.
