@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getEveningTime, getProfile, setEveningTime, updateProfile, type Profile } from '../../lib/api';
+import { getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 
@@ -80,6 +80,58 @@ export function ProfileScreen() {
       )}
       {error && <p className="error">{error}</p>}
       <button onClick={() => supabase.auth.signOut()}>Odhlásit</button>
+      <ResetSection />
     </main>
+  );
+}
+
+// Začít znovu: smaže návyky, záznamy i sérii natrvalo; vlastní návyky zůstanou v zásobníku nápadů.
+function ResetSection() {
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <section className="stack-tight danger-zone">
+      <h3>Začít znovu</h3>
+      {!open ? (
+        <button className="danger" onClick={() => setOpen(true)}>
+          Začít znovu…
+        </button>
+      ) : (
+        <>
+          <p className="small">
+            Natrvalo smaže všechny návyky, odškrtnutí, poznámky, sérii a zmrazení. Vrátit to nejde. Tvoje vlastní návyky
+            se uloží do zásobníku nápadů, profil a připomínky zůstanou. Pak tě provede výběr návyků od začátku.
+          </p>
+          <label className="full">
+            Pro potvrzení napiš SMAZAT
+            <input value={word} onChange={(e) => setWord(e.target.value)} autoCapitalize="characters" />
+          </label>
+          <div className="row">
+            <button
+              className="danger"
+              disabled={word.trim().toUpperCase() !== 'SMAZAT' || busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await resetMyData();
+                  location.reload();
+                } catch (e) {
+                  setError((e as Error).message);
+                  setBusy(false);
+                }
+              }}
+            >
+              Smazat a začít znovu
+            </button>
+            <button className="link" onClick={() => setOpen(false)}>
+              Zrušit
+            </button>
+          </div>
+          {error && <p className="error small">{error}</p>}
+        </>
+      )}
+    </section>
   );
 }

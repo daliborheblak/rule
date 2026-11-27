@@ -10,7 +10,7 @@ Osobní PWA pro postupné zavádění návyků s lenochodem Lazy jako avatarem. 
 | `supabase/migrations/` | schéma, pravidla dne a série (PL/pgSQL), RLS, pg_cron |
 | `supabase/functions/` | Edge Function `send-notifications` (Web Push) |
 | `supabase/tests/` | testy migrací v PGlite (`npm run test:db`, bez Dockeru) |
-| `scripts/` | generátor ikon, generátor seedu hlášek z `docs/lazy-hlasky.md` |
+| `scripts/` | generátor ikon, seed hlášek z `docs/lazy-hlasky.md` (`npm run lazy-seed`) a knihovny z `docs/knihovna-navyku.md` (`npm run library-seed`) |
 | `.github/workflows/` | nasazení na GitHub Pages |
 
 ## Zprovoznění (jednorázově)

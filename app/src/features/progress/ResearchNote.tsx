@@ -1,0 +1,30 @@
+// Co říká výzkum: rozbalovací poznámka s typem důkazu a zdrojem.
+export function ResearchNote(props: {
+  note?: string;
+  evidence?: string;
+  sourceText?: string | null;
+  sourceUrl?: string | null;
+}) {
+  if (!props.note) return null;
+  return (
+    <details className="research">
+      <summary>Co říká výzkum</summary>
+      <p className="small">{props.note}</p>
+      <p className="small muted">
+        {props.evidence}
+        {props.sourceText && (
+          <>
+            {' · '}
+            {props.sourceUrl ? (
+              <a href={props.sourceUrl} target="_blank" rel="noreferrer noopener">
+                {props.sourceText}
+              </a>
+            ) : (
+              props.sourceText
+            )}
+          </>
+        )}
+      </p>
+    </details>
+  );
+}

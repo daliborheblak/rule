@@ -5,6 +5,9 @@ import { setIconBadge } from '../../lib/push';
 import { Lazy } from '../lazy/Lazy';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 import { StreakPath } from './StreakPath';
+import { Onboarding } from '../onboarding/Onboarding';
+import { CheckInCard } from '../progress/CheckInCard';
+import { ChoiceCard } from '../progress/ChoiceCard';
 
 function addDays(isoDate: string, delta: number): string {
   const d = new Date(`${isoDate}T12:00:00Z`);
@@ -55,6 +58,8 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   if (!data) {
     return <main className="screen">{error ? <p className="error">{error}</p> : <p className="muted">Načítám…</p>}</main>;
   }
+
+  if (data.onboarding_needed) return <Onboarding onDone={load} />;
 
   const canBackfill = data.editable_from < data.local_date;
   const date = day === 'today' ? data.local_date : addDays(data.local_date, -1);
@@ -124,6 +129,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 
       <NotificationSetup compact />
 
+      {data.check_in && <CheckInCard checkIn={data.check_in} hasChoice={!!data.choice?.chosen} onChanged={load} />}
+      {data.choice && <ChoiceCard choice={data.choice} onChanged={load} />}
+
       {canBackfill && (
         <div className="segmented" role="tablist">
           <button role="tab" aria-selected={day === 'today'} className={day === 'today' ? 'active' : ''} onClick={() => setDay('today')}>
@@ -182,7 +190,9 @@ function HabitRow(props: {
       </button>
       <div className="habit-body">
         <div className="habit-name">{habit.name}</div>
-        {habit.trigger_text && <div className="muted small">{habit.trigger_text}</div>}
+        {(habit.target_text || habit.trigger_text) && (
+          <div className="muted small">{[habit.target_text, habit.trigger_text].filter(Boolean).join(' · ')}</div>
+        )}
         {props.showStartsTomorrow && <div className="tag">do série se počítá od zítřka</div>}
         {withNote && done && !editing && entry?.note && (
           <button className="note-preview" onClick={() => setEditing(true)}>

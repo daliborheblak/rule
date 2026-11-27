@@ -45,6 +45,7 @@ const addHabits = (uid, names) => asUser(uid, async () => {
 // posune historii: návyky aktivní od t-from, neuzavřeno od t-from-1
 const rewind = async (uid, t, from) => {
   await q(`update habit_period set active_from = $2::date - $3::int where user_id = $1`, [uid, t, from]);
+  await q(`update habit set started_on = $2::date - $3::int, window_from = $2::date - $3::int where user_id = $1`, [uid, t, from]);
   await q(`update streak set last_closed_date = $2::date - $3::int where user_id = $1`, [uid, t, from + 1]);
 };
 const logDays = async (uid, habitId, t, backs) => {
@@ -237,6 +238,147 @@ await asUser(G, () => q(`insert into push_subscription (endpoint, p256dh, auth) 
 await q(`update settings set morning_notify_time = (now() at time zone 'Europe/Prague')::time where user_id = $1`, [G]);
 rows = await q(`select * from claim_notifications($1)`, [secret]);
 ok(rows.length === 1 && rows[0].tag === 'morning', `ranní zmrazení: ${rows[0]?.body}`);
+
+// ===========================================================================
+console.log('\n— Fáze 3: knihovna a onboarding');
+const lib = Object.fromEntries((await q(`select name, id, sort from library_habit`)).map((r) => [r.name, r]));
+ok(Object.keys(lib).length === 11, `knihovna má 11 návyků (${Object.keys(lib).length})`);
+const rpc = (uid, sql, p) => asUser(uid, async () => (await q(sql, p))[0]);
+const evaluate = (uid) => q(`select app.evaluate_progress($1)`, [uid]);
+const onboard = (uid, items, start) => rpc(uid, `select start_onboarding($1::jsonb, $2)`, [JSON.stringify(items), start]);
+
+const O = '77777777-7777-7777-7777-777777777777';
+const to = await newUser(O, 'o@o.cz');
+await onboard(O, [
+  { library_habit_id: lib['Chůze, denní kroky'].id, target_text: '5000 kroků / den', reminder_time: '08:00' },
+  { library_habit_id: lib['Posilování'].id },
+  { name: 'Čtení', type: 'check' },
+  { library_habit_id: lib['Meditace všímavosti'].id },
+], 2);
+let oh = await q(`select name, target_text, state, reminder_time from habit where user_id = $1 order by priority`, [O]);
+ok(oh.length === 2 && oh[0].target_text === '5000 kroků / den' && oh[1].target_text === '20 kliků po ránu' && oh[0].reminder_time === '08:00:00',
+  `onboarding: 2 návyky hned, vlastní cíl i startovní z knihovny (${oh.map((h) => h.target_text).join(', ')})`);
+const oq = await q(`select coalesce(l.name, i.name) n from habit_queue q left join library_habit l on l.id = q.library_habit_id
+                    left join habit_idea i on i.id = q.idea_id where q.user_id = $1 order by position`, [O]);
+ok(oq.map((x) => x.n).join('|') === 'Čtení|Meditace všímavosti', `zbytek je pořadí priorit (${oq.map((x) => x.n).join('|')})`);
+err = null; try { await onboard(O, [{ name: 'X' }], 1); } catch (e) { err = e.message; }
+ok(err?.startsWith('Návyky už máš'), 'onboarding podruhé nejde');
+ok((await rpc(O, `select get_today() j`)).j.onboarding_needed === false, 'po onboardingu už není potřeba');
+
+const offers = (await q(`select app.build_offers($1) o`, [O]))[0].o;
+ok(offers.length === 3 && offers[0].idea_id && offers[1].library_habit_id === lib['Meditace všímavosti'].id
+   && offers[2].library_habit_id === lib['Pravidelný čas ulehnutí'].id,
+  'nabídka: nejdřív pořadí, pak knihovna z jiné oblasti');
+
+console.log('\n— Fáze 3: nabídka a odemčení');
+await rewind(O, to, 8);
+const [walk, push] = (await q(`select id from habit where user_id = $1 order by priority`, [O])).map((r) => r.id);
+await logDays(O, push, to, [8, 7, 6, 5, 4, 3, 2, 1]);
+await q(`select app.close_due_days()`);
+let ch = (await rpc(O, `select get_today() j`)).j.choice;
+ok(ch && ch.kind === 'unlock' && ch.offers.length === 3 && !ch.text.includes('{'),
+  `po 7 dnech ≥ 80 % nabídka 3 návyků: ${ch?.text}`);
+ok((await q(`select count(*)::int c from check_in where user_id = $1`, [O]))[0].c === 0, 'po 8 dnech ještě žádný check-in');
+await rpc(O, `select choose_next($1, $2::jsonb)`, [ch.id, JSON.stringify({ idea_id: ch.offers[0].idea_id })]);
+ch = (await rpc(O, `select get_today() j`)).j.choice;
+ok(ch.chosen?.idea_id === ch.offers[0].idea_id, 'volbu jde uložit a do odemčení měnit');
+
+const Q = '88888888-8888-8888-8888-888888888888';
+const tq = await newUser(Q, 'q@q.cz');
+await onboard(Q, [{ name: 'Běhání' }, { library_habit_id: lib['Sklenice vody ráno'].id }], 2);
+await rewind(Q, tq, 15);
+const [qRun, qh] = (await q(`select id from habit where user_id = $1 order by priority`, [Q])).map((r) => r.id);
+await logDays(Q, qh, tq, [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+await logDays(Q, qRun, tq, [14, 13, 12, 11, 10, 9, 8, 7]);  // 8/14 = 57 %: nejde ani nejde skvěle → zůstane v učení
+await q(`select app.close_due_days()`);
+let tq1 = (await rpc(Q, `select get_today() j`)).j;
+ok(tq1.check_in?.kind === 'ready' && tq1.choice?.kind === 'unlock', `po 14 dnech ≥ 80 % check-in: ${tq1.check_in?.text}`);
+err = null; try { await rpc(Q, `select answer_check_in($1, 'yes')`, [tq1.check_in.id]); } catch (e) { err = e.message; }
+ok(err === 'Nejdřív vyber, který návyk přibude', '„ano“ bez zvoleného návyku nejde');
+await rpc(Q, `select answer_check_in($1, 'not_yet')`, [tq1.check_in.id]);
+await evaluate(Q);
+ok((await q(`select count(*)::int c from check_in where user_id = $1`, [Q]))[0].c === 1, '„ještě ne“: další dotaz ne hned');
+await q(`update check_in set answered_on = $2::date - 7 where user_id = $1`, [Q, tq]);
+await evaluate(Q);
+tq1 = (await rpc(Q, `select get_today() j`)).j;
+ok(tq1.check_in?.kind === 'ready', '„ještě ne“: znovu za 7 dní');
+await rpc(Q, `select choose_next($1, $2::jsonb)`, [tq1.choice.id, JSON.stringify({ library_habit_id: lib['Meditace všímavosti'].id })]);
+await rpc(Q, `select answer_check_in($1, 'yes')`, [tq1.check_in.id]);
+const qs = await q(`select name, state, started_on - $2::date d from habit where user_id = $1 order by priority`, [Q, tq]);
+ok(qs[1].state === 'stable' && qs[2].name === 'Meditace všímavosti' && qs[2].state === 'learning' && qs[2].d === 1,
+  'odemčeno: návyk z check-inu stabilní, nový začíná zítra');
+ok(qs[0].state === 'learning', `návyk pod 80 % zůstává v učení (${qs[0].name}: ${qs[0].state})`);
+ok((await q(`select event from lazy_screen where user_id = $1 and local_date = $2::date + 1`, [Q, tq]))[0]?.event === 'unlock',
+  'zítra Lazy oznámí nový návyk');
+const mm = (await q(`select app.morning_message($1, $2::date + 1) x`, [Q, tq]))[0].x;
+ok(mm?.includes('„Meditace všímavosti“'), `ranní notifikace v den startu: ${mm}`);
+
+console.log('\n— Fáze 3: návyk, který nejde');
+const S = '99999999-9999-9999-9999-999999999999';
+const ts = await newUser(S, 's@s.cz');
+await onboard(S, [{ library_habit_id: lib['Posilování'].id }], 1);
+await rewind(S, ts, 15);
+const [sh] = (await q(`select id from habit where user_id = $1`, [S])).map((r) => r.id);
+await logDays(S, sh, ts, [14, 9, 4]);
+await q(`select app.close_due_days()`);
+let sci = (await rpc(S, `select get_today() j`)).j.check_in;
+const sciN = (await q(`select m.n from check_in c join lazy_message m on m.id = c.message_id where c.id = $1`, [sci?.id]))[0]?.n;
+ok(sci?.kind === 'shrink' && sci.suggestion === '10 kliků po ránu' && [1, 2, 3, 4, 5, 8, 9].includes(sciN),
+  `pod 50 %: návrh zmenšení s návrhem 50 % (${sci?.suggestion}) – ${sci?.text}`);
+const msS = (await q(`select app.morning_message($1, $2) x`, [S, ts]))[0].x;
+ok(msS === sci.text, 'ranní notifikace = text check-inu');
+await rpc(S, `select answer_check_in($1, 'shrink', '8 kliků po ránu')`, [sci.id]);
+let sr = (await q(`select target_text, shrunk_from, window_from - $2::date w from habit where id = $1`, [sh, ts]))[0];
+ok(sr.target_text === '8 kliků po ránu' && sr.shrunk_from === '20 kliků po ránu' && sr.w === 0, 'zmenšeno na vlastní cíl, okno běží znovu');
+await evaluate(S);
+ok(!(await rpc(S, `select get_today() j`)).j.check_in, 'po zmenšení hned další check-in nepřijde');
+await q(`update habit set window_from = $2::date - 14 where id = $1`, [sh, ts]);
+await evaluate(S);
+sci = (await rpc(S, `select get_today() j`)).j.check_in;
+ok(sci?.kind === 'swap', `zmenšený stále pod 50 %: návrh výměny – ${sci?.text}`);
+await rpc(S, `select answer_check_in($1, 'swap')`, [sci.id]);
+const sch = (await rpc(S, `select get_today() j`)).j.choice;
+ok((await q(`select state from habit where id = $1`, [sh]))[0].state === 'paused' && sch?.kind === 'swap', 'výměna: návyk pozastaven, nabídka');
+await rpc(S, `select choose_next($1, $2::jsonb)`, [sch.id, JSON.stringify({ name: 'Protahování', target_text: '2 minuty' })]);
+const sNew = await q(`select name, state from habit where user_id = $1 and state = 'learning'`, [S]);
+ok(sNew.length === 1 && sNew[0].name === 'Protahování', 'vlastní návyk místo vyměněného začíná');
+
+const K = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const tk = await newUser(K, 'k@k.cz');
+await onboard(K, [{ name: 'Běh', target_text: '30 minut' }], 1);
+await rewind(K, tk, 15);
+await q(`select app.close_due_days()`);
+const kci = (await rpc(K, `select get_today() j`)).j.check_in;
+ok(kci?.kind === 'shrink' && kci.suggestion === '15 minut', `vlastní návyk: návrh poloviny (${kci?.suggestion})`);
+await rpc(K, `select answer_check_in($1, 'keep')`, [kci.id]);
+await evaluate(K);
+ok(!(await rpc(K, `select get_today() j`)).j.check_in, '„nechat“: okno se posune, Lazy nevotravuje');
+ok((await q(`select app.tiny_suggestion(id) x from habit where user_id = $1`, [K]))[0].x === '15 minut', 'polovina čísla');
+await q(`update habit set target_text = '6 dřepů' where user_id = $1`, [K]);
+ok((await q(`select app.tiny_suggestion(id) x from habit where user_id = $1`, [K]))[0].x === null, 'pod 5 bez návrhu (tvar slova by nesedl)');
+
+console.log('\n— Fáze 3: zvládnutý návyk, statistiky, začít znovu');
+const M = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+const tm = await newUser(M, 'm@m.cz');
+await onboard(M, [{ library_habit_id: lib['Chůze, denní kroky'].id }], 1);
+await rewind(M, tm, 70);
+await q(`update habit set state = 'stable' where user_id = $1`, [M]);
+const [mh] = (await q(`select id from habit where user_id = $1`, [M])).map((r) => r.id);
+await logDays(M, mh, tm, [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+await evaluate(M);
+ok((await q(`select state from habit where id = $1`, [mh]))[0].state === 'mastered', 'po 66 dnech a ≥ 80 % zvládnutý');
+const stats = await asUser(M, () => q(`select * from get_habit_stats()`));
+ok(stats.length === 1 && stats[0].active_days === 14 && stats[0].done_days === 14, 'úspěšnost za 14 dní');
+
+await rpc(U, `select reset_my_data()`);
+const ideas = (await q(`select name from habit_idea where user_id = $1 order by name`, [U])).map((r) => r.name);
+const ut = (await rpc(U, `select get_today() j`)).j;
+ok((await q(`select count(*)::int c from habit where user_id = $1`, [U]))[0].c === 0 && ut.onboarding_needed
+   && ut.streak.current === 0 && ut.streak.longest === 0 && ut.path.length === 0, 'začít znovu: vše smazáno, onboarding');
+ok(ideas.join('|') === 'Kliky|Těžká věc|Voda', `vlastní návyky zůstaly v zásobníku (${ideas.join('|')})`);
+await rpc(U, `select reset_my_data()`);
+ok((await q(`select count(*)::int c from habit_idea where user_id = $1`, [U]))[0].c === 3, 'opakovaný reset nezdvojí nápady');
+ok((await q(`select count(*)::int c from habit where user_id = $1`, [O]))[0].c === 2, 'reset se týká jen svého uživatele');
 
 console.log(failed ? `\n${failed} testů selhalo` : '\nVše prošlo');
 process.exitCode = failed ? 1 : 0;

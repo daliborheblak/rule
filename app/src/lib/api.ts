@@ -14,6 +14,7 @@ export interface TodayHabit {
   name: string;
   type: HabitType;
   state: HabitState;
+  target_text: string | null;
   trigger_text: string | null;
   reminder_time: string | null;
   counts_today: boolean;
@@ -28,8 +29,70 @@ export interface Today {
   streak: { current: number; longest: number; freezes: number; last_closed_date: string };
   today: { active_count: number; done_count: number; required_count: number; met: boolean };
   lazy: { event: string; mood: Mood; text: string } | null;
+  onboarding_needed?: boolean;
+  check_in?: CheckIn | null;
+  choice?: NextChoice | null;
   path: { date: string; status: DayStatus }[];
   habits: TodayHabit[];
+}
+
+export interface CheckIn {
+  id: string;
+  kind: 'ready' | 'shrink' | 'swap';
+  mood: Mood;
+  text: string;
+  habit: { id: string; name: string; target_text: string | null };
+  suggestion: string | null;
+}
+
+// položka nabídky / volby: knihovna, nápad ze zásobníku, nebo vlastní
+export type ChoiceItem =
+  | { library_habit_id: string; target_text?: string; trigger_text?: string; reminder_time?: string }
+  | { idea_id: string; target_text?: string; trigger_text?: string; reminder_time?: string }
+  | { name: string; type?: HabitType; target_text?: string; trigger_text?: string; reminder_time?: string };
+
+export interface Offer {
+  library_habit_id?: string;
+  idea_id?: string;
+  name: string;
+  target_text: string | null;
+  category: string;
+  research_note?: string;
+  evidence?: string;
+  source_text?: string | null;
+  source_url?: string | null;
+}
+
+export interface NextChoice {
+  id: string;
+  kind: 'unlock' | 'swap';
+  mood: Mood;
+  text: string;
+  chosen: ChoiceItem | null;
+  planned_unlock_on: string | null;
+  offers: Offer[];
+}
+
+export interface LibraryHabit {
+  id: string;
+  sort: number;
+  category: string;
+  name: string;
+  start_version: string;
+  tiny_version: string | null;
+  default_type: HabitType;
+  research_note: string;
+  evidence: string;
+  source_text: string | null;
+  source_url: string | null;
+}
+
+export interface HabitIdea {
+  id: string;
+  name: string;
+  type: HabitType;
+  target_text: string | null;
+  trigger_text: string | null;
 }
 
 export interface Habit {
@@ -37,6 +100,8 @@ export interface Habit {
   name: string;
   type: HabitType;
   state: HabitState;
+  target_text: string | null;
+  shrunk_from: string | null;
   trigger_text: string | null;
   reminder_time: string | null;
   priority: number;
@@ -76,13 +141,13 @@ export async function listHabits(): Promise<Habit[]> {
   return check(
     await supabase
       .from('habit')
-      .select('id, name, type, state, trigger_text, reminder_time, priority, started_on')
+      .select('id, name, type, state, target_text, shrunk_from, trigger_text, reminder_time, priority, started_on')
       .order('priority')
       .order('created_at'),
   ) as Habit[];
 }
 
-export type HabitInput = Pick<Habit, 'name' | 'type' | 'trigger_text' | 'reminder_time' | 'priority'>;
+export type HabitInput = Pick<Habit, 'name' | 'type' | 'target_text' | 'trigger_text' | 'reminder_time' | 'priority'>;
 
 export async function createHabit(input: HabitInput) {
   check(await supabase.from('habit').insert(input));
@@ -109,4 +174,53 @@ export async function getEveningTime(): Promise<string> {
 export async function setEveningTime(time: string) {
   const { data } = await supabase.auth.getUser();
   check(await supabase.from('settings').update({ evening_summary_time: time }).eq('user_id', data.user!.id));
+}
+
+// --- Fáze 3: knihovna, onboarding, postup ---------------------------------
+
+export async function getLibrary(): Promise<LibraryHabit[]> {
+  return check(await supabase.from('library_habit').select('*').order('sort')) as LibraryHabit[];
+}
+
+export async function listIdeas(): Promise<HabitIdea[]> {
+  return check(await supabase.from('habit_idea').select('id, name, type, target_text, trigger_text').order('created_at')) as HabitIdea[];
+}
+
+export async function addIdea(idea: Omit<HabitIdea, 'id'>) {
+  check(await supabase.from('habit_idea').insert(idea));
+}
+
+export async function deleteIdea(id: string) {
+  check(await supabase.from('habit_idea').delete().eq('id', id));
+}
+
+export async function startOnboarding(items: ChoiceItem[], startCount: number) {
+  check(await supabase.rpc('start_onboarding', { p_items: items, p_start: startCount }));
+}
+
+export async function chooseNext(choiceId: string, item: ChoiceItem) {
+  check(await supabase.rpc('choose_next', { p_choice: choiceId, p_item: item }));
+}
+
+export async function answerCheckIn(id: string, answer: 'yes' | 'not_yet' | 'shrink' | 'swap' | 'keep', text?: string) {
+  check(await supabase.rpc('answer_check_in', { p_id: id, p_answer: answer, p_text: text ?? null }));
+}
+
+export async function shrinkHabit(id: string, text: string) {
+  check(await supabase.rpc('shrink_habit', { p_habit: id, p_text: text }));
+}
+
+export async function resetMyData() {
+  check(await supabase.rpc('reset_my_data'));
+}
+
+export interface HabitStat {
+  habit_id: string;
+  active_days: number;
+  done_days: number;
+  window_days: number;
+}
+
+export async function getHabitStats(): Promise<HabitStat[]> {
+  return check(await supabase.rpc('get_habit_stats')) as HabitStat[];
 }

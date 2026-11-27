@@ -80,6 +80,15 @@ Horní řada je běžná cesta, spodní řada zpětnovazební cyklus pro návyk,
 3. Zmenšená verze je po dalších 14 dnech stále pod hranicí → Lazy navrhne výměnu: návyk se pozastaví a uživatel vybírá jiný stejně jako při odemčení.
 4. Úspěšnost mezi oběma hranicemi neznamená žádnou akci; okno se posouvá dál a Lazy jen popichuje.
 
+**Rozhodnutí z fáze 3 (potvrzeno uživatelem)**
+
+- Sloupec „Malá verze na start“ v knihovně je startovní podoba návyku. Zmenšená verze je návrh 50 % startovní podoby (`tiny_version`, u vlastních návyků polovina prvního čísla, pokud vyjde aspoň 5); uživatel cíl při startu i při zmenšení vždy může přepsat. Konkrétní podoba návyku je v `habit.target_text`.
+- Onboarding: výběr z knihovny i ze zásobníku nápadů, seřazení podle priority a volba, kolika návyky začít hned (zbytek je fronta pro nabídky). Nejnovější návyk = naposledy zahájený, při shodě poslední v pořadí.
+- „Ano“ na check-in připravenosti: do stavu stabilní přejde návyk z check-inu a další návyky v učení s úspěšností ≥ 80 %; návyk, který nejde, zůstává v učení.
+- „Nechat“ u návyku, který nejde: okno úspěšnosti se posune na dnešek, další dotaz nejdřív za 14 dní.
+- Začít znovu (Profil): smaže návyky, záznamy, sérii a zmrazení natrvalo; vlastní návyky se předtím uloží do zásobníku nápadů (`habit_idea`).
+- Ranní systémová notifikace (nejvýš jedna): start nového návyku → check-in → nabídka dalšího návyku → použité zmrazení.
+
 ## Série, zmrazení, odznaky a levely
 
 Série se vyhodnocuje jednou denně při uzávěrce dne na serveru; klient ji nikdy nepočítá sám.
