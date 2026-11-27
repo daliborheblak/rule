@@ -6,8 +6,9 @@ import { Login } from './features/auth/Login';
 import { TodayScreen } from './features/today/TodayScreen';
 import { HabitsScreen } from './features/habits/HabitsScreen';
 import { ProfileScreen } from './features/profile/ProfileScreen';
+import { StatsScreen } from './features/stats/StatsScreen';
 
-type Tab = 'today' | 'habits' | 'profile';
+type Tab = 'today' | 'habits' | 'stats' | 'profile';
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -38,10 +39,12 @@ export function App() {
     <div className="app">
       {tab === 'today' && <TodayScreen onOpenHabits={() => setTab('habits')} />}
       {tab === 'habits' && <HabitsScreen />}
+      {tab === 'stats' && <StatsScreen />}
       {tab === 'profile' && <ProfileScreen />}
       <nav className="tabbar">
         <TabButton current={tab} value="today" onSelect={setTab} label="Dnes" />
         <TabButton current={tab} value="habits" onSelect={setTab} label="Návyky" />
+        <TabButton current={tab} value="stats" onSelect={setTab} label="Statistiky" />
         <TabButton current={tab} value="profile" onSelect={setTab} label="Profil" />
       </nav>
     </div>

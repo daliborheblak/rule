@@ -185,6 +185,8 @@ ok(tl.lazy?.event === 'reminder' && tl.lazy.text.includes('„Voda“'), `bez ud
 const again = await asUser(U2, async () => (await q(`select get_today() j`))[0].j);
 ok(again.lazy.text === tl.lazy.text, 'hláška se při obnovení nemění');
 
+// dohnané uzávěrky přidělily i odznak; tady se testuje ranní hláška bez události
+await q(`delete from lazy_screen where user_id in ($1, $2)`, [F, G]);
 const tlost = await asUser(F, async () => (await q(`select get_today() j`))[0].j);
 ok(tlost.lazy?.event === 'streak_lost', `po ztrátě série: ${tlost.lazy?.event} – ${tlost.lazy?.text}`);
 
@@ -379,6 +381,58 @@ ok(ideas.join('|') === 'Kliky|Těžká věc|Voda', `vlastní návyky zůstaly v 
 await rpc(U, `select reset_my_data()`);
 ok((await q(`select count(*)::int c from habit_idea where user_id = $1`, [U]))[0].c === 3, 'opakovaný reset nezdvojí nápady');
 ok((await q(`select count(*)::int c from habit where user_id = $1`, [O]))[0].c === 2, 'reset se týká jen svého uživatele');
+
+// ===========================================================================
+console.log('\n— Fáze 4: odznaky, levely, milníky');
+const B = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+const tb = await newUser(B, 'b@b.cz');
+await onboard(B, [{ name: 'Voda', type: 'check_note' }, { name: 'Kliky' }], 2);
+await rewind(B, tb, 8);
+const [bv, bk] = (await q(`select id from habit where user_id = $1 order by priority`, [B])).map((r) => r.id);
+await logDays(B, bv, tb, [8, 7, 6, 5, 4, 3, 2, 1]);
+await q(`update habit_log set note = 'poznámka ' || (local_date - $2::date) where habit_id = $1`, [bv, tb]);
+await logDays(B, bk, tb, [8, 7, 6, 5, 4, 3, 2, 1]);
+await q(`select app.close_due_days()`);
+let bt = (await rpc(B, `select get_today() j`)).j;
+const bBadges = (await q(`select name from user_badge where user_id = $1`, [B])).map((r) => r.name);
+ok(bBadges.join('|') === 'Týden v řadě', `po 8 dnech odznak Týden v řadě (${bBadges.join('|')})`);
+ok(bt.lazy?.event === 'badge' && bt.lazy.text.includes('Týden v řadě'), `Lazy oznámí odznak: ${bt.lazy?.text}`);
+ok(bt.milestones?.badge?.name === 'Dva týdny v řadě' && bt.milestones.badge.threshold === 14, 'milník: nejbližší odznak 14 dní');
+ok(bt.milestones?.unlock_on && bt.level === 1, `milník: den odemčení (${bt.milestones?.unlock_on}), level 1`);
+const bm = (await q(`select app.morning_message($1, $2) x`, [B, tb]))[0].x;
+ok(bm && !bm.includes('{'), `ranní notifikace: ${bm}`);
+
+await q(`update habit set state = 'stable' where id = $1`, [bv]);
+bt = (await rpc(B, `select get_today() j`)).j;
+ok(bt.level === 2 && bt.lazy?.event === 'level' && bt.lazy.text.includes('2'), `stabilní návyk → level 2: ${bt.lazy?.text}`);
+await q(`update habit set state = 'mastered' where id = $1`, [bv]);
+bt = (await rpc(B, `select get_today() j`)).j;
+ok((await q(`select name from user_badge where user_id = $1 and badge_code = 'mastered'`, [B]))[0]?.name === 'Zvládnuto: Voda'
+   && bt.level === 2, 'zvládnutý → odznak „Zvládnuto: Voda“, level zůstává 2');
+await q(`update habit set state = 'paused' where id = $1`, [bv]);
+ok((await rpc(B, `select get_today() j`)).j.level === 1, 'pozastavený návyk se do levelu nepočítá');
+ok((await q(`select count(*)::int c from user_badge where user_id = $1`, [B]))[0].c === 2, 'získané odznaky zůstávají');
+
+console.log('\n— Fáze 4: statistiky a export');
+const bs = (await rpc(B, `select get_stats() j`)).j;
+const kWeeks = bs.habits.find((h) => h.name === 'Kliky').weeks;
+ok(kWeeks.length === 12 && kWeeks.reduce((a, w) => a + w.active, 0) === 8 && kWeeks.reduce((a, w) => a + w.done, 0) === 8,
+  `týdenní úspěšnost: 12 týdnů, 8 aktivních a 8 splněných dní`);
+ok(bs.notes.length === 8 && bs.notes[0].note === 'poznámka -1' && bs.notes[0].habit === 'Voda', 'poznámky od nejnovější');
+ok(bs.calendar.length === 8, `kalendář uzavřených dní (${bs.calendar.length})`);
+ok(bs.badges.filter((b) => b.earned_on).length === 2 && bs.badges.some((b) => !b.earned_on && b.name === 'Rok v řadě'),
+  'odznaky: získané i zbývající');
+const ex = (await rpc(B, `select export_my_data() j`)).j;
+ok(ex.habits.length === 2 && ex.habit_logs.length === 16 && ex.badges.length === 2 && !JSON.stringify(ex).includes(B),
+  'export obsahuje návyky, záznamy a odznaky, bez user_id');
+await asUser(U2, async () => {
+  ok((await q(`select export_my_data() j`))[0].j.habit_logs.length === 0, 'export jen vlastních dat');
+  err = null; try { await q(`select get_today_base()`); } catch (e) { err = e.message; }
+  ok(err !== null, 'get_today_base klient přímo nevolá');
+});
+await rpc(B, `select reset_my_data()`);
+ok((await q(`select count(*)::int c from user_badge where user_id = $1`, [B]))[0].c === 0
+   && (await rpc(B, `select get_today() j`)).j.level === 1, 'začít znovu smaže odznaky a level');
 
 console.log(failed ? `\n${failed} testů selhalo` : '\nVše prošlo');
 process.exitCode = failed ? 1 : 0;

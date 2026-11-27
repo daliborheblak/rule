@@ -87,7 +87,14 @@ Horní řada je běžná cesta, spodní řada zpětnovazební cyklus pro návyk,
 - „Ano“ na check-in připravenosti: do stavu stabilní přejde návyk z check-inu a další návyky v učení s úspěšností ≥ 80 %; návyk, který nejde, zůstává v učení.
 - „Nechat“ u návyku, který nejde: okno úspěšnosti se posune na dnešek, další dotaz nejdřív za 14 dní.
 - Začít znovu (Profil): smaže návyky, záznamy, sérii a zmrazení natrvalo; vlastní návyky se předtím uloží do zásobníku nápadů (`habit_idea`).
-- Ranní systémová notifikace (nejvýš jedna): start nového návyku → check-in → nabídka dalšího návyku → použité zmrazení.
+- Ranní systémová notifikace (nejvýš jedna): start nového návyku → check-in → nabídka dalšího návyku → nový odznak → použité zmrazení.
+
+**Rozhodnutí z fáze 4 (potvrzeno uživatelem)**
+
+- Názvy odznaků (tabulka `badge`, lze měnit bez kódu): 7 „Týden v řadě“, 14 „Dva týdny v řadě“, 30 „Měsíc v řadě“, 66 „66 dní: návyk naskakuje sám“, 100 „Stovka“, 365 „Rok v řadě“, zvládnutý návyk „Zvládnuto: <název>“. Odznak za sérii se uděluje podle nejdelší dosažené série a nebere se zpět.
+- Level = 1 + počet stabilních a zvládnutých návyků; Lazy oznámí jen zvýšení.
+- Statistiky: kalendář (12 týdnů), úspěšnost návyků po týdnech jako sloupce s čarou 80 %, poznámky s filtrem podle návyku, odznaky.
+- Offline: poslední stav obrazovky Dnes drží aplikace v úložišti telefonu a odškrtnutí bez připojení ve frontě v IndexedDB (ne v service workeru); fronta se odešle při otevření nebo návratu připojení s původním časem klepnutí.
 
 ## Série, zmrazení, odznaky a levely
 

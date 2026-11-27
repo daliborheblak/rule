@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
+import { exportMyData, getEveningTime, getProfile, resetMyData, setEveningTime, updateProfile, type Profile } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 
@@ -79,6 +79,7 @@ export function ProfileScreen() {
         </label>
       )}
       {error && <p className="error">{error}</p>}
+      <ExportButton />
       <button onClick={() => supabase.auth.signOut()}>Odhlásit</button>
       <ResetSection />
     </main>
@@ -133,5 +134,38 @@ function ResetSection() {
         </>
       )}
     </section>
+  );
+}
+
+// Export vlastních dat do JSON souboru.
+function ExportButton() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(null);
+          try {
+            const data = await exportMyData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `rule-export-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          } catch (e) {
+            setError((e as Error).message);
+          }
+          setBusy(false);
+        }}
+      >
+        {busy ? 'Připravuji…' : 'Stáhnout moje data (JSON)'}
+      </button>
+      {error && <p className="error small">{error}</p>}
+    </>
   );
 }

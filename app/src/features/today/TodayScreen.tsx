@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getProfile, getToday, saveLog, updateProfile, type Today, type TodayHabit } from '../../lib/api';
 import { days, habits as habitsWord } from '../../lib/plural';
 import { setIconBadge } from '../../lib/push';
+import { applyQueued, enqueue, flushQueue, isNetworkError, lastToday, queued, rememberToday } from '../../lib/offline';
 import { Lazy } from '../lazy/Lazy';
 import { NotificationSetup } from '../notifications/NotificationSetup';
 import { StreakPath } from './StreakPath';
@@ -20,17 +21,29 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [day, setDay] = useState<'today' | 'yesterday'>('today');
   const [tzMismatch, setTzMismatch] = useState<string | null>(null);
+  const [offlineSince, setOfflineSince] = useState<string | null>(null);
   // klepnutí na připomínku otevře aplikaci s ?habit=<id>
   const [focusId] = useState(() => new URLSearchParams(location.search).get('habit'));
 
   const load = useCallback(async () => {
+    // nejdřív odeslat, co se zapsalo bez připojení
+    const rejected = await flushQueue((l) => saveLog(l.habit_id, l.local_date, l.done, l.note, l.logged_at));
     try {
       const t = await getToday();
       setData(t);
+      rememberToday(t);
+      setOfflineSince(null);
       setIconBadge(t.habits.filter((h) => !h.logs[t.local_date]?.done).length);
-      setError(null);
+      setError(rejected.length ? `Některá offline odškrtnutí server nepřijal: ${rejected[0]}` : null);
     } catch (e) {
-      setError((e as Error).message);
+      const cached = isNetworkError(e) ? lastToday() : null;
+      if (cached) {
+        setData(applyQueued(cached.data, await queued().catch(() => [])));
+        setOfflineSince(cached.at);
+        setError(null);
+      } else {
+        setError((e as Error).message);
+      }
     }
   }, []);
 
@@ -38,7 +51,11 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
     load();
     const onVisible = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', load);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', load);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -76,9 +93,16 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         habits: prev.habits.map((x) => (x.id === h.id ? { ...x, logs: { ...x.logs, [date]: { done, note } } } : x)),
       },
     );
+    const loggedAt = new Date().toISOString();
     try {
-      await saveLog(h.id, date, done, note);
+      await saveLog(h.id, date, done, note, loggedAt);
     } catch (e) {
+      if (isNetworkError(e)) {
+        // bez připojení: uložit do fronty, odešle se při dalším otevření
+        await enqueue({ habit_id: h.id, local_date: date, done, note, logged_at: loggedAt });
+        setOfflineSince((s) => s ?? new Date().toISOString());
+        return;
+      }
       setError((e as Error).message);
     }
     load();
@@ -101,8 +125,16 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         <p className="muted small">
           Nejdelší série: {days(Math.max(data.streak.longest, streakNow))} ·{' '}
           <span title="Zmrazení série">❄ {data.streak.freezes}</span>
+          {data.level !== undefined && <> · <span className="level-chip">Level {data.level}</span></>}
         </p>
-        <StreakPath path={data.path ?? []}today={data.local_date} todayMet={data.today.met} />
+        <StreakPath
+          path={data.path ?? []}
+          today={data.local_date}
+          todayMet={data.today.met}
+          streakNow={streakNow}
+          badge={data.milestones?.badge}
+          unlockOn={data.milestones?.unlock_on}
+        />
         {active_count > 0 && (
           <p className="progress">
             Dnes {done_count} z {active_count}
@@ -124,6 +156,15 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           >
             Přepnout
           </button>
+        </div>
+      )}
+
+      {offlineSince && (
+        <div className="banner offline-banner" role="status">
+          <span className="small">
+            Jsi offline, data jsou z {new Date(offlineSince).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}.
+            Odškrtnutí se uloží a odešlou, až bude připojení.
+          </span>
         </div>
       )}
 

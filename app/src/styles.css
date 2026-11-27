@@ -218,3 +218,52 @@ fieldset.card { margin: 0; }
 .idea-form input { flex: 1 1 140px; margin-top: 0; }
 .danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 button.danger:not(:disabled) { border-color: var(--danger); }
+
+/* --- Fáze 4: milníky, statistiky --- */
+.path { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+.tile { min-width: 0; overflow: hidden; position: relative; }
+.tile.future { background: transparent; border: 1.5px dotted var(--border); }
+.tile.milestone { border: 2px solid var(--accent); font-size: 0.75rem; }
+.milestones { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 0.9rem; margin: 0.4rem 0 0; }
+.level-chip { font-weight: 600; color: var(--accent); }
+
+.badges { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.5rem; }
+.badge { display: flex; gap: 0.5rem; align-items: center; padding: 0.6rem; border-radius: 12px; border: 1px dashed var(--border); opacity: 0.65; }
+.badge.earned { border-style: solid; border-color: var(--accent); background: var(--surface); opacity: 1; }
+.badge-icon { font-size: 1.4rem; }
+.badge-name { font-weight: 600; font-size: 0.9rem; }
+
+.cal { display: flex; flex-direction: column; gap: 3px; width: 100%; }
+.cal-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.cal-head span { text-align: center; font-size: 0.75rem; color: var(--muted); }
+.cal-cell {
+  aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; font-size: 0.7rem; color: var(--muted);
+  background: transparent; border: 1px solid transparent;
+}
+.cal-cell.done { background: var(--accent); color: #fff; }
+.cal-cell.frozen { background: #7fb3d5; color: #fff; }
+.cal-cell.missed { border-color: var(--border); }
+.cal-cell.skipped, .cal-cell.none { opacity: 0.5; }
+.cal-cell.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+.legend { display: flex; gap: 0.9rem; flex-wrap: wrap; margin: 0.3rem 0 0; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.legend .cal-cell { width: 12px; height: 12px; aspect-ratio: auto; border-radius: 3px; display: inline-block; }
+
+.bars-figure { margin: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.bars-detail { margin: 0; min-height: 1.3em; }
+.bars { position: relative; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--border); }
+.bars-ref { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--muted); opacity: 0.6; pointer-events: none; }
+.bars-ref span { position: absolute; left: 0; top: -1.2em; font-size: 0.7rem; color: var(--muted); }
+.bar-hit {
+  flex: 1; height: 100%; min-height: 0; padding: 0; border: none; border-radius: 0; background: transparent;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.bar { display: block; width: 70%; background: var(--accent); border-radius: 4px 4px 0 0; }
+.bar-hit.selected { background: var(--accent-soft); }
+.bars-axis { display: flex; justify-content: space-between; }
+.research table { border-collapse: collapse; width: 100%; margin-top: 0.3rem; }
+.research th, .research td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--border); }
+.notes .card { margin: 0; }
+.note-text { margin: 0.3rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.offline-banner { background: var(--accent-soft); }
+.badges, .bars-figure, .notes { width: 100%; }

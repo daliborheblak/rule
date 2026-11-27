@@ -1,6 +1,6 @@
 // Vlastní service worker: aplikace se otevře i bez připojení (poslední verze shellu)
 // a přijímá Web Push notifikace. Data se bez připojení nenačtou; offline fronta je fáze 4.
-const CACHE = 'rule-shell-v3';
+const CACHE = 'rule-shell-v4';
 const SCOPE = new URL(self.registration.scope);
 
 self.addEventListener('install', (event) => {

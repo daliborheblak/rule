@@ -30,6 +30,8 @@ export interface Today {
   today: { active_count: number; done_count: number; required_count: number; met: boolean };
   lazy: { event: string; mood: Mood; text: string } | null;
   onboarding_needed?: boolean;
+  level?: number;
+  milestones?: { badge: { name: string; threshold: number } | null; unlock_on: string | null };
   check_in?: CheckIn | null;
   choice?: NextChoice | null;
   path: { date: string; status: DayStatus }[];
@@ -128,10 +130,11 @@ export async function getToday(): Promise<Today> {
 }
 
 // Idempotentní zápis: klíč (habit_id, local_date), novější logged_at vyhrává na serveru.
-export async function saveLog(habitId: string, localDate: string, done: boolean, note: string | null) {
+// loggedAt = čas klepnutí (u offline fronty dřívější než odeslání)
+export async function saveLog(habitId: string, localDate: string, done: boolean, note: string | null, loggedAt = new Date().toISOString()) {
   check(
     await supabase.from('habit_log').upsert(
-      { habit_id: habitId, local_date: localDate, done, note, logged_at: new Date().toISOString() },
+      { habit_id: habitId, local_date: localDate, done, note, logged_at: loggedAt },
       { onConflict: 'habit_id,local_date' },
     ),
   );
@@ -223,4 +226,23 @@ export interface HabitStat {
 
 export async function getHabitStats(): Promise<HabitStat[]> {
   return check(await supabase.rpc('get_habit_stats')) as HabitStat[];
+}
+
+// --- Fáze 4: statistiky, odznaky, export ------------------------------------
+
+export interface Stats {
+  local_date: string;
+  level: number;
+  calendar: { date: string; status: DayStatus; done: number; active: number }[];
+  habits: { id: string; name: string; state: HabitState; weeks: { week: string; active: number; done: number }[] }[];
+  notes: { date: string; habit_id: string; habit: string; note: string }[];
+  badges: { code: string; name: string; kind: 'streak' | 'mastered'; threshold: number | null; earned_on: string | null }[];
+}
+
+export async function getStats(): Promise<Stats> {
+  return check(await supabase.rpc('get_stats')) as Stats;
+}
+
+export async function exportMyData(): Promise<unknown> {
+  return check(await supabase.rpc('export_my_data'));
 }
