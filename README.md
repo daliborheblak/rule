@@ -52,11 +52,16 @@ V repozitáři **Settings → Secrets and variables → Actions**:
 | Kde | Název | Hodnota |
 | --- | --- | --- |
 | Secrets | `SUPABASE_ACCESS_TOKEN` | supabase.com → avatar → **Account preferences → Access Tokens → Generate new token** |
-| Secrets | `SUPABASE_DB_PASSWORD` | heslo databáze (Project Settings → Database; když ho neznáš, dej **Reset database password**) |
+| Secrets | `SUPABASE_DB_URL` | připojení k databázi přes pooler (IPv4), viz níže |
 | Variables | `SUPABASE_PROJECT_REF` | ID projektu (Project Settings → General → Project ID), např. `abcdefghijklmnopqrst`; celá adresa funguje taky |
 | Secrets | `VAPID_PRIVATE_KEY` | soukromý klíč z příkazu níže |
 | Variables | `VITE_VAPID_PUBLIC_KEY` | veřejný klíč z příkazu níže |
 | Secrets | `VAPID_SUBJECT` | `mailto:` + tvůj e-mail (v Secrets, aby nebyl vidět ve veřejných lozích) |
+
+**`SUPABASE_DB_URL`:** v Supabase nahoře tlačítko **Connect** → **Connection String** → Method **Session pooler** → zkopíruj URI
+(`postgresql://postgres.<ID>:[YOUR-PASSWORD]@aws-...pooler.supabase.com:5432/postgres`) a místo `[YOUR-PASSWORD]`
+(včetně hranatých závorek) dej heslo databáze. Přímé připojení (Direct connection) nefunguje, je jen přes IPv6,
+které servery GitHubu nemají.
 
 Klíče pro Web Push se vygenerují jednou, v PowerShellu:
 

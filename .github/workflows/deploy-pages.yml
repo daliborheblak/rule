@@ -30,41 +30,48 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # Připojovací adresa přes Session pooler (IPv4); přímé připojení k DB je jen IPv6,
+      # které servery GitHubu nemají. Obsahuje heslo databáze, proto v Secrets.
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
       - name: Chybí přístup do Supabase
-        if: env.SUPABASE_ACCESS_TOKEN == '' || env.PROJECT_REF == ''
-        run: echo "::warning::Supabase se nenasazuje – doplň SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD a SUPABASE_PROJECT_REF (viz README)."
+        if: env.SUPABASE_ACCESS_TOKEN == '' || env.PROJECT_REF == '' || env.SUPABASE_DB_URL == ''
+        run: |
+          echo "::error::Chybí SUPABASE_ACCESS_TOKEN, SUPABASE_DB_URL nebo SUPABASE_PROJECT_REF (viz README). Aplikace se nenasadí, aby neběžela proti staré databázi."
+          exit 1
       - name: ID projektu
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         # přijme samotné ID i celou adresu https://<ID>.supabase.co
         run: |
           ref=$(echo "$PROJECT_REF" | sed -E 's#^https?://##; s#[./].*$##')
           echo "SB_REF=$ref" >> "$GITHUB_ENV"
       - uses: supabase/setup-cli@v1
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         with:
           version: latest
       - name: Propojení s projektem
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
-        run: supabase link --project-ref "$SB_REF"  # heslo bere z SUPABASE_DB_PASSWORD
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
+        run: supabase link --project-ref "$SB_REF"
       - name: Fáze 1 nahraná ručně – zapsat do historie migrací
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         # Migrace fáze 1 se nahrávaly přes SQL Editor, Supabase o nich neví.
         # Zapíše je jako hotové, jen pokud v historii chybí (jinak by se spouštěly znovu a selhaly).
         run: |
+          db=(--db-url "$SUPABASE_DB_URL")
+          list=$(supabase migration list "${db[@]}")
+          echo "$list"
           for v in 20261127000100 20261127000200 20261127000300; do
-            if ! supabase migration list --linked | awk -F'|' -v v="$v" '{gsub(/ /,"",$1); gsub(/ /,"",$2)} $1==v && $2==v {f=1} END {exit !f}'; then
-              supabase migration repair --status applied "$v" --linked
+            if ! echo "$list" | awk -F'|' -v v="$v" '{gsub(/ /,"",$1); gsub(/ /,"",$2)} $1==v && $2==v {f=1} END {exit !f}'; then
+              supabase migration repair --status applied "$v" "${db[@]}"
             fi
           done
       - name: Migrace databáze
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
-        run: supabase db push --linked
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
+        run: supabase db push --db-url "$SUPABASE_DB_URL"
       - name: Klíče pro Web Push
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         env:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
@@ -78,7 +85,7 @@ jobs:
               VAPID_SUBJECT="${VAPID_SUBJECT:-mailto:admin@example.com}"
           fi
       - name: Edge Function
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != ''
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.PROJECT_REF != '' && env.SUPABASE_DB_URL != ''
         run: |
           supabase functions deploy send-notifications --project-ref "$SB_REF" --no-verify-jwt
           # první volání bez tajemství jen zaregistruje adresu funkce pro cron
