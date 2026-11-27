@@ -1,5 +1,4 @@
-// Vygeneruje migraci se šablonami hlášek z docs/lazy-hlasky.md (jediný zdroj textů).
-// Spuštění: node scripts/gen-lazy-seed.mjs
+// Vygeneruje migraci s aktuálními šablonami hlášek z docs/lazy-hlasky.md (jediný zdroj textů).
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const EVENTS = {
@@ -38,28 +37,30 @@ const counts = {};
 for (const r of rows) counts[r.event] = (counts[r.event] ?? 0) + 1;
 for (const e of Object.values(EVENTS)) if (counts[e] !== 9) throw new Error(`Událost ${e} má ${counts[e] ?? 0} hlášek, čekám 9`);
 
+// Kontrola gramatiky: žádná šablona nesmí mít číselnou proměnnou jako podmět
+// slovesa, které se s číslem shoduje („Zbývá 2 návyky“).
+for (const r of rows) {
+  if (/(Zbývá|Zbývají|Čeká|Čekají|Zbylo|Chybí)\s+\{(zbyva|zmrazeni|serie|dny|nejdelsi)\}/.test(r.text)) {
+    throw new Error(`Shoda s číslem: ${r.event} #${r.n}: ${r.text}`);
+  }
+}
+
+// Tabulka lazy_message už v databázi existuje (migrace 20261128000100), proto se texty
+// posílají novou migrací jako upsert podle (event, n).
+// Spuštění: npm run lazy-seed -- <časové razítko migrace, např. 20261201000200>
+const stamp = process.argv[2];
+if (!/^\d{14}$/.test(stamp ?? '')) {
+  console.error('Zadej časové razítko nové migrace: npm run lazy-seed -- 20261201000200');
+  process.exit(1);
+}
 const q = (s) => `'${s.replace(/'/g, "''")}'`;
 const sql = `-- VYGENEROVÁNO skriptem scripts/gen-lazy-seed.mjs z docs/lazy-hlasky.md, ručně neupravovat.
--- Šablony hlášek Lazyho (${rows.length}). Katalog je společný pro všechny uživatele, proto bez user_id.
-
-create type public.lazy_mood as enum ('content', 'teasing', 'calm', 'celebrating', 'sleeping');
-
-create table public.lazy_message (
-  id    smallint generated always as identity primary key,
-  event text not null,
-  mood  public.lazy_mood not null,
-  n     smallint not null,
-  text  text not null,
-  unique (event, n)
-);
-
-alter table public.lazy_message enable row level security;
-revoke all on public.lazy_message from anon, authenticated;
-grant select on public.lazy_message to authenticated;
-create policy lazy_message_select on public.lazy_message for select to authenticated using (true);
+-- Aktualizace šablon hlášek Lazyho (${rows.length}).
 
 insert into public.lazy_message (event, mood, n, text) values
-${rows.map((r) => `  (${q(r.event)}, ${q(r.mood)}, ${r.n}, ${q(r.text)})`).join(',\n')};
+${rows.map((r) => `  (${q(r.event)}, ${q(r.mood)}, ${r.n}, ${q(r.text)})`).join(',\n')}
+on conflict (event, n) do update set mood = excluded.mood, text = excluded.text;
 `;
-writeFileSync(new URL('../supabase/migrations/20261128000100_lazy_messages.sql', import.meta.url), sql);
-console.log(`ok, ${rows.length} hlášek`);
+const out = new URL(`../supabase/migrations/${stamp}_lazy_messages_update.sql`, import.meta.url);
+writeFileSync(out, sql);
+console.log(`ok, ${rows.length} hlášek → ${out.pathname.split('/').pop()}`);
