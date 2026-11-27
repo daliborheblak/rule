@@ -111,10 +111,34 @@ await asUser(U2, async () => {
 });
 
 const today = await asUser(U, async () => {
-  await q(`update habit set state = 'paused' where id = $1`, [ids[1]]);
+  await q(`select set_habit_state($1, 'paused')`, [ids[1]]);
   return (await q(`select get_today() j`))[0].j;
 });
 ok(today.today.active_count === 2 && today.habits.length === 2, 'pozastavený návyk se dnes nepočítá');
+
+await asUser(U, async () => {
+  const tryIt = async (sql, p) => { try { await q(sql, p); return null; } catch (e) { return e.message; } };
+  ok(await tryIt(`update habit set state = 'mastered' where id = $1`, [ids[0]]) !== null, 'klient nesmí přímo měnit stav návyku');
+  ok(await tryIt(`select set_habit_state($1, 'mastered')`, [ids[0]]) !== null, 'zvládnutý nejde nastavit ručně');
+  ok(await tryIt(`select set_habit_state($1, 'stable')`, [ids[1]]) !== null, 'pozastavený nejde přepnout na stabilní');
+  ok(await tryIt(`insert into habit (name, started_on) values ('X', '2000-01-01')`) !== null, 'klient nevyplní started_on');
+  ok(await tryIt(`insert into habit (name, state) values ('X', 'mastered')`) !== null, 'klient nevyplní stav při vložení');
+});
+await asUser(U2, async () => {
+  let e = null; try { await q(`select set_habit_state($1, 'archived')`, [ids[0]]); } catch (x) { e = x.message; }
+  ok(e !== null, 'cizí návyk nejde přepnout');
+});
+ok((await q(`select state from habit where id = $1`, [ids[0]]))[0].state === 'learning', 'stav cizího návyku se nezměnil');
+{
+  const S = '5a5a5a5a-5a5a-5a5a-5a5a-5a5a5a5a5a5a';
+  await newUser(S, 's@b.cz');
+  const [sh] = await addHabits(S, ['Stav']);
+  await asUser(S, async () => {
+    await q(`select set_habit_state($1, 'archived')`, [sh]);
+    await q(`select set_habit_state($1, 'learning')`, [sh]);
+  });
+  ok((await q(`select state from habit where id = $1`, [sh]))[0].state === 'learning', 'ukončený návyk jde obnovit');
+}
 ok(today.path.length === 6 && today.path[5].status === 'done', `cesta série má uzavřené dny (${today.path.length})`);
 
 // ===========================================================================

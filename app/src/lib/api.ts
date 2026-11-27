@@ -156,8 +156,11 @@ export async function createHabit(input: HabitInput) {
   check(await supabase.from('habit').insert(input));
 }
 
+// Stav návyku mění jen serverová funkce (hlídá povolené přechody), ostatní pole přímo.
 export async function updateHabit(id: string, patch: Partial<HabitInput & { state: HabitState }>) {
-  check(await supabase.from('habit').update(patch).eq('id', id));
+  const { state, ...fields } = patch;
+  if (Object.keys(fields).length) check(await supabase.from('habit').update(fields).eq('id', id));
+  if (state) check(await supabase.rpc('set_habit_state', { p_habit: id, p_state: state }));
 }
 
 export async function getProfile(): Promise<Profile> {
