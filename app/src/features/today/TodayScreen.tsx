@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useState } from 'react';
+import { getProfile, getToday, saveLog, updateProfile, type Today, type TodayHabit } from '../../lib/api';
+import { days, habits as habitsWord } from '../../lib/plural';
+
+function addDays(isoDate: string, delta: number): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
+  const [data, setData] = useState<Today | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [day, setDay] = useState<'today' | 'yesterday'>('today');
+  const [tzMismatch, setTzMismatch] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await getToday());
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
+
+  // Časové pásmo se samo nemění; při rozdílu nabídneme přepnutí.
+  useEffect(() => {
+    const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    getProfile()
+      .then((p) => setTzMismatch(p.timezone !== deviceTz ? deviceTz : null))
+      .catch(() => undefined);
+  }, []);
+
+  if (!data) {
+    return <main className="screen">{error ? <p className="error">{error}</p> : <p className="muted">Načítám…</p>}</main>;
+  }
+
+  const canBackfill = data.editable_from < data.local_date;
+  const date = day === 'today' ? data.local_date : addDays(data.local_date, -1);
+  const { active_count, done_count, required_count } = data.today;
+  const remaining = Math.max(0, required_count - done_count);
+
+  async function toggle(h: TodayHabit, done: boolean, note: string | null) {
+    // okamžitá odezva, pravdu pak vrátí server
+    setData((prev) =>
+      prev && {
+        ...prev,
+        habits: prev.habits.map((x) => (x.id === h.id ? { ...x, logs: { ...x.logs, [date]: { done, note } } } : x)),
+      },
+    );
+    try {
+      await saveLog(h.id, date, done, note);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    load();
+  }
+
+  return (
+    <main className="screen">
+      <header className="today-head">
+        <div className="streak">
+          <span className="streak-number">{data.streak.current}</span>
+          <span className="streak-label">{days(data.streak.current).replace(/^\S+ /, '')} v řadě</span>
+        </div>
+        <p className="muted small">Nejdelší série: {days(data.streak.longest)}</p>
+        {active_count > 0 && (
+          <p className="progress">
+            Dnes {done_count} z {active_count}
+            {remaining > 0 ? ` · pro sérii ještě ${habitsWord(remaining)}` : ' · den je splněný'}
+          </p>
+        )}
+      </header>
+
+      {tzMismatch && (
+        <div className="banner">
+          <span>Telefon je v pásmu {tzMismatch}. Přepnout?</span>
+          <button
+            className="small-btn"
+            onClick={async () => {
+              await updateProfile({ timezone: tzMismatch });
+              setTzMismatch(null);
+              load();
+            }}
+          >
+            Přepnout
+          </button>
+        </div>
+      )}
+
+      {canBackfill && (
+        <div className="segmented" role="tablist">
+          <button role="tab" aria-selected={day === 'today'} className={day === 'today' ? 'active' : ''} onClick={() => setDay('today')}>
+            Dnes
+          </button>
+          <button role="tab" aria-selected={day === 'yesterday'} className={day === 'yesterday' ? 'active' : ''} onClick={() => setDay('yesterday')}>
+            Včera
+          </button>
+        </div>
+      )}
+
+      {error && <p className="error">{error}</p>}
+
+      {data.habits.length === 0 ? (
+        <div className="empty">
+          <p>Zatím nemáš žádný návyk.</p>
+          <button className="primary" onClick={onOpenHabits}>
+            Přidat návyk
+          </button>
+        </div>
+      ) : (
+        <ul className="habit-list">
+          {data.habits.map((h) => (
+            <HabitRow key={h.id} habit={h} entry={h.logs[date]} showStartsTomorrow={day === 'today' && !h.counts_today} onSave={toggle} />
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}
+
+function HabitRow(props: {
+  habit: TodayHabit;
+  entry: { done: boolean; note: string | null } | undefined;
+  showStartsTomorrow: boolean;
+  onSave: (h: TodayHabit, done: boolean, note: string | null) => void;
+}) {
+  const { habit, entry } = props;
+  const done = entry?.done ?? false;
+  const withNote = habit.type === 'check_note';
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState(entry?.note ?? '');
+
+  useEffect(() => setNote(entry?.note ?? ''), [entry?.note]);
+
+  function onTap() {
+    if (withNote && !done) setEditing(true);
+    else props.onSave(habit, !done, entry?.note ?? null);
+  }
+
+  return (
+    <li className={done ? 'habit done' : 'habit'}>
+      <button className="check" aria-pressed={done} aria-label={done ? `Vrátit: ${habit.name}` : `Hotovo: ${habit.name}`} onClick={onTap}>
+        {done ? '✓' : ''}
+      </button>
+      <div className="habit-body">
+        <div className="habit-name">{habit.name}</div>
+        {habit.trigger_text && <div className="muted small">{habit.trigger_text}</div>}
+        {props.showStartsTomorrow && <div className="tag">do série se počítá od zítřka</div>}
+        {withNote && done && !editing && entry?.note && (
+          <button className="note-preview" onClick={() => setEditing(true)}>
+            {entry.note}
+          </button>
+        )}
+        {editing && (
+          <form
+            className="note-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setEditing(false);
+              props.onSave(habit, true, note.trim() || null);
+            }}
+          >
+            <textarea autoFocus maxLength={500} rows={2} placeholder="Co to bylo?" value={note} onChange={(e) => setNote(e.target.value)} />
+            <div className="row">
+              <button className="primary small-btn">Hotovo</button>
+              <button type="button" className="link" onClick={() => setEditing(false)}>
+                Zrušit
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </li>
+  );
+}

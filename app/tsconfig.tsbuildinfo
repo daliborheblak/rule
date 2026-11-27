@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/features/auth/login.tsx","./src/features/habits/habitsscreen.tsx","./src/features/profile/profilescreen.tsx","./src/features/today/todayscreen.tsx","./src/lib/api.ts","./src/lib/plural.ts","./src/lib/supabase.ts"],"version":"5.9.3"}
