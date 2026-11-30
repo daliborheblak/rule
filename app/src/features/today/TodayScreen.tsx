@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { confettiBurst } from '../../ui/celebrate';
 import { getProfile, getToday, saveLog, updateProfile, type Today, type TodayHabit } from '../../lib/api';
 import { days, habits as habitsWord } from '../../lib/plural';
 import { setIconBadge } from '../../lib/push';
@@ -21,6 +22,12 @@ function addDays(isoDate: string, delta: number): string {
 function longDate(iso: string) {
   const s = new Date(`${iso}T12:00:00Z`).toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Splněné návyky (po doběhnutí oslavy) jdou na konec, jinak zůstává pořadí ze serveru.
+function sortSettled(list: TodayHabit[], date: string, justDone: Set<string>) {
+  const settled = (h: TodayHabit) => (h.logs[date]?.done ?? false) && !justDone.has(h.id);
+  return [...list.filter((h) => !settled(h)), ...list.filter(settled)];
 }
 
 export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
@@ -72,6 +79,55 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
     history.replaceState(null, '', location.pathname);
   }, [focusId, data]);
 
+  // Oslava odškrtnutí: konfety, „pop“ kolečka a se zpožděním přesun dolů.
+  const [justDone, setJustDone] = useState<Set<string>>(() => new Set());
+  const [popId, setPopId] = useState<string | null>(null);
+  const celebrate = (id: string) => {
+    const btn = document.querySelector(`#habit-${id} .check`);
+    if (btn) confettiBurst(btn);
+    setPopId(id);
+    setJustDone((s) => new Set(s).add(id));
+    setTimeout(() => {
+      setJustDone((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
+      setPopId((p) => (p === id ? null : p));
+    }, 850);
+  };
+
+  // Plynulé přeskládání seznamu (FLIP): po změně pořadí návyky dojedou na nové místo.
+  const listRef = useRef<HTMLUListElement>(null);
+  const tops = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<string, number>();
+    for (const li of Array.from(list.children) as HTMLElement[]) {
+      const id = li.dataset.id!;
+      next.set(id, li.offsetTop);
+      const prev = tops.current.get(id);
+      if (reduce || prev === undefined || Math.abs(prev - li.offsetTop) < 2) continue;
+      li.style.transition = 'none';
+      li.style.transform = `translateY(${prev - li.offsetTop}px)`;
+      requestAnimationFrame(() => {
+        li.style.transition = 'transform 0.5s cubic-bezier(0.22, 1, 0.36, 1)';
+        li.style.transform = '';
+      });
+    }
+    tops.current = next;
+  });
+
+  // Lišta postupu při otevření naroste z nuly.
+  const [barReady, setBarReady] = useState(false);
+  useEffect(() => {
+    if (!data || barReady) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setBarReady(true)));
+    return () => cancelAnimationFrame(id);
+  }, [data, barReady]);
+
   // Časové pásmo se samo nemění; při rozdílu nabídneme přepnutí.
   useEffect(() => {
     const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -88,7 +144,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 
   const canBackfill = data.editable_from < data.local_date;
   const date = day === 'today' ? data.local_date : addDays(data.local_date, -1);
-  const { active_count, done_count, required_count } = data.today;
+  const { active_count, required_count } = data.today;
+  // počet splněných počítáme i z okamžitého (optimistického) stavu, ať lišta naroste hned po klepnutí
+  const done_count = Math.min(active_count, data.habits.filter((h) => h.counts_today && h.logs[data.local_date]?.done).length);
   const remaining = Math.max(0, required_count - done_count);
   // série zahrnuje i dnešek, jakmile je laťka splněná
   const streakNow = data.streak.current + (data.today.met ? 1 : 0);
@@ -120,7 +178,10 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   function tap(h: TodayHabit) {
     const done = h.logs[date]?.done ?? false;
     if (h.type === 'check_note' && !done) setNoteFor(h);
-    else save(h, !done, h.logs[date]?.note ?? null);
+    else {
+      if (!done) celebrate(h.id);
+      save(h, !done, h.logs[date]?.note ?? null);
+    }
   }
 
   return (
@@ -212,7 +273,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           </div>
           <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={active_count} aria-valuenow={done_count}
             aria-label={`Splněno ${done_count} z ${active_count}, pro sérii stačí ${required_count}`}>
-            <div className="progress-fill" style={{ width: `${(done_count / active_count) * 100}%` }} />
+            <div className="progress-fill" style={{ width: barReady ? `${(done_count / active_count) * 100}%` : 0 }} />
             <div className="progress-mark" style={{ left: `${(required_count / active_count) * 100}%` }} />
           </div>
         </div>
@@ -239,13 +300,15 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           </button>
         </div>
       ) : (
-        <ul className="habit-list">
-          {data.habits.map((h) => {
+        <ul className="habit-list" ref={listRef}>
+          {sortSettled(data.habits, date, justDone).map((h) => {
             const entry = h.logs[date];
             const done = entry?.done ?? false;
+            const settled = done && !justDone.has(h.id);
             const sub = [h.target_text, h.trigger_text].filter(Boolean).join(' · ');
             return (
-              <li key={h.id} id={`habit-${h.id}`} className={`soft habit${done ? ' done' : ''}${h.id === focusId ? ' focused' : ''}`}>
+              <li key={h.id} id={`habit-${h.id}`} data-id={h.id}
+                className={`soft habit${done ? ' done' : ''}${settled ? ' settled' : ''}${h.id === focusId ? ' focused' : ''}`}>
                 <HabitIcon name={h.name} />
                 <div className="habit-body">
                   <div className="habit-name">{h.name}</div>
@@ -257,7 +320,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
                     </button>
                   )}
                 </div>
-                <button className={done ? 'check on' : 'check'} aria-pressed={done}
+                <button className={`check${done ? ' on' : ''}${popId === h.id ? ' pop' : ''}`} aria-pressed={done}
                   aria-label={done ? `Vrátit: ${h.name}` : `Hotovo: ${h.name}`} onClick={() => tap(h)}>
                   {done && <IconCheck size={22} />}
                 </button>
@@ -278,7 +341,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
           onClose={() => setNoteFor(null)}
           onSave={(note) => {
             const h = noteFor;
+            const wasDone = h.logs[date]?.done ?? false;
             setNoteFor(null);
+            if (!wasDone) celebrate(h.id);
             save(h, true, note || null);
           }}
         />

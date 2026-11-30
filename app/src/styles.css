@@ -299,14 +299,27 @@ textarea.input { resize: none; line-height: 1.35; }
 .milestones { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; color: var(--leaf-ink); }
 .progress-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
 .progress { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
-.progress-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--leaf); border-radius: 6px; }
+.progress-fill {
+  position: absolute; top: 0; bottom: 0; left: 0; background: var(--leaf); border-radius: 6px;
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
 .progress-mark { position: absolute; top: 0; bottom: 0; border-left: 2px dashed var(--ink); }
 .segmented { display: flex; padding: 4px; gap: 4px; border: 1.5px solid var(--edge); border-radius: 999px; background: var(--card); }
 .segmented button { flex: 1; min-height: 38px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
 .segmented button.active { background: var(--sun); color: var(--on-fill); font-weight: 900; }
 .habit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.habit { display: flex; align-items: flex-start; gap: 12px; padding: 12px; }
+.habit {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+  transition: padding 0.35s ease, background-color 0.3s ease, border-color 0.3s ease, opacity 0.35s ease;
+}
 .habit.done { background: var(--leaf-wash); border-color: var(--leaf-edge); }
+/* splněný návyk se po chvíli zmenší, ztlumí a sjede dolů (pořadí řeší TodayScreen) */
+.habit.settled { padding: 6px 10px; opacity: 0.78; align-items: center; }
+.habit .habit-ico, .habit .check { transition: transform 0.35s ease; }
+.habit.settled .habit-ico { transform: scale(0.8); margin: -4px; }
+.habit.settled .check { transform: scale(0.82); }
+.habit.settled .habit-sub { display: none; }
+.habit.settled .habit-name { font-size: 15px; }
 .habit.focused { border: 2px solid var(--outline); box-shadow: var(--shadow); }
 .habit-ico { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; }
 .habit-body { flex: 1; min-width: 0; padding-top: 2px; }
@@ -317,7 +330,25 @@ textarea.input { resize: none; line-height: 1.35; }
   display: grid; place-items: center; padding: 0; box-shadow: var(--shadow-sm);
 }
 .check.on { background: var(--leaf); }
+.check.pop { animation: pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .check:active { transform: translate(1px, 1px); box-shadow: none; }
+@keyframes pop { 0% { transform: scale(0.8); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* konfety: vrstva v místě kolečka, kousky vyletí do stran a spadnou */
+.confetti { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
+.confetti i {
+  position: absolute; left: -4px; top: -3px; width: 8px; height: 6px; border-radius: 2px; opacity: 0;
+  animation: confetti 0.95s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.6); }
+  60% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 26px)) rotate(var(--rot)) scale(0.9); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill, .habit, .habit .habit-ico, .habit .check { transition: none; }
+  .check.pop { animation: none; }
+}
 .tag { display: inline-flex; margin-top: 6px; }
 .note-preview {
   display: block; width: 100%; margin-top: 8px; padding: 8px 10px; border: 1.5px solid var(--edge); border-radius: 10px;
