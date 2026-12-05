@@ -214,6 +214,11 @@ export async function chooseNext(choiceId: string, item: ChoiceItem) {
   check(await supabase.rpc('choose_next', { p_choice: choiceId, p_item: item }));
 }
 
+// Vybraný další návyk přidat hned (začne zítra), ne až v den odemčení.
+export async function startChoiceNow(choiceId: string) {
+  check(await supabase.rpc('start_choice_now', { p_choice: choiceId }));
+}
+
 export async function answerCheckIn(id: string, answer: 'yes' | 'not_yet' | 'shrink' | 'swap' | 'keep', text?: string) {
   check(await supabase.rpc('answer_check_in', { p_id: id, p_answer: answer, p_text: text ?? null }));
 }

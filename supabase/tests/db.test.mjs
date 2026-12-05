@@ -309,6 +309,14 @@ ok((await q(`select count(*)::int c from check_in where user_id = $1`, [O]))[0].
 await rpc(O, `select choose_next($1, $2::jsonb)`, [ch.id, JSON.stringify({ idea_id: ch.offers[0].idea_id })]);
 ch = (await rpc(O, `select get_today() j`)).j.choice;
 ok(ch.chosen?.idea_id === ch.offers[0].idea_id, 'volbu jde uložit a do odemčení měnit');
+const ideaName = ch.offers[0].name;
+await rpc(O, `select start_choice_now($1)`, [ch.id]);
+const on = await q(`select name, state, started_on - $2::date d from habit where user_id = $1 order by priority`, [O, to]);
+ok(on.length === 3 && on[2].name === ideaName && on[2].state === 'learning' && on[2].d === 1 && on[1].state === 'learning',
+  `přidat hned: zvolený návyk začíná zítra, starší zůstávají v učení (${on.map((h) => `${h.name}:${h.state}`).join(', ')})`);
+ok((await rpc(O, `select get_today() j`)).j.choice == null, 'přidat hned: nabídka zmizí');
+err = null; try { await rpc(O, `select start_choice_now($1)`, [ch.id]); } catch (e) { err = e.message; }
+ok(err === 'Nabídka už neplatí', 'přidat hned podruhé nejde');
 
 const Q = '88888888-8888-8888-8888-888888888888';
 const tq = await newUser(Q, 'q@q.cz');
@@ -405,7 +413,7 @@ ok((await q(`select count(*)::int c from habit where user_id = $1`, [U]))[0].c =
 ok(ideas.join('|') === 'Kliky|Těžká věc|Voda', `vlastní návyky zůstaly v zásobníku (${ideas.join('|')})`);
 await rpc(U, `select reset_my_data()`);
 ok((await q(`select count(*)::int c from habit_idea where user_id = $1`, [U]))[0].c === 3, 'opakovaný reset nezdvojí nápady');
-ok((await q(`select count(*)::int c from habit where user_id = $1`, [O]))[0].c === 2, 'reset se týká jen svého uživatele');
+ok((await q(`select count(*)::int c from habit where user_id = $1`, [O]))[0].c === 3, 'reset se týká jen svého uživatele');
 
 // ===========================================================================
 console.log('\n— Fáze 4: odznaky, levely, milníky');

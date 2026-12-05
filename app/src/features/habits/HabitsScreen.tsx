@@ -4,7 +4,6 @@ import {
   createHabit,
   deleteIdea,
   getHabitStats,
-  getLazyLine,
   listHabits,
   listIdeas,
   shrinkHabit,
@@ -16,10 +15,10 @@ import {
   type HabitState,
   type HabitType,
 } from '../../lib/api';
-import { days, habits as habitsWord } from '../../lib/plural';
+import { days } from '../../lib/plural';
 import { IconBack, IconDown, IconPlus, IconShrink, IconUp, SuccessRing } from '../../ui/icons';
-import { OptionSheet, REMINDER_PRESETS, Sheet, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
-import { Lazy, type Mood } from '../lazy/Lazy';
+import { OptionSheet, REMINDER_PRESETS, TextSheet, TimeSheet, ValueRow } from '../../ui/Sheet';
+import { ExtraHabitWarning } from '../progress/ExtraHabitWarning';
 
 const TYPE_LABEL: Record<HabitType, string> = { check: 'Odškrtnutí', check_note: 'S poznámkou', quantity: 'Množství' };
 
@@ -299,41 +298,6 @@ function HabitDetail(props: {
         onShrink={(text) => { setField(null); props.onShrink(text); }}
       />
     </main>
-  );
-}
-
-// Upozornění před návykem navíc (mimo běžné odemykání). Vychází z výzkumu:
-// zautomatizování návyku trvá v průměru kolem 66 dní (Lally a kol., 2009)
-// a víc nových změn najednou snižuje šanci, že se udrží kterákoli z nich.
-// Mluví Lazy (hláška ze šablon „Návyk navíc“), pod ním krátké vysvětlení.
-function ExtraHabitWarning(props: { learning: number; onCancel: () => void; onConfirm: () => void }) {
-  const [line, setLine] = useState<{ mood: Mood; text: string } | null>(null);
-  useEffect(() => {
-    getLazyLine('extra_habit').then(setLine).catch(() => undefined);
-  }, []);
-
-  return (
-    <Sheet title="Návyk navíc?" onClose={props.onCancel}>
-      <div className="lazy-q">
-        <Lazy mood={line?.mood ?? 'calm'} size={64} />
-        <p className="lazy-say">{line?.text ?? '…'}</p>
-      </div>
-      <div className="stack-tight small muted" style={{ fontWeight: 600 }}>
-        {props.learning > 0 && <p>Teď si zvykáš na {habitsWord(props.learning)}.</p>}
-        <p>
-          Než se návyk zaběhne a jde sám, trvá to podle výzkumů zhruba dva měsíce. Každý nový mezitím ubírá pozornost těm, které se teprve
-          usazují, a když se přidá moc najednou, často se nedrží žádný. Jestli máš pocit, že to zvládáš, klidně přidej, jen ať je malý.
-        </p>
-      </div>
-      <div className="row" style={{ gap: 10 }}>
-        <button type="button" className="btn ghost" style={{ flex: 1 }} onClick={props.onCancel}>
-          Radši počkám
-        </button>
-        <button type="button" className="btn primary" style={{ flex: 1 }} onClick={props.onConfirm}>
-          Přesto přidat
-        </button>
-      </div>
-    </Sheet>
   );
 }
 

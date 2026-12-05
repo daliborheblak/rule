@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { chooseNext, listIdeas, type ChoiceItem, type HabitIdea, type NextChoice, type Offer } from '../../lib/api';
+import { chooseNext, listIdeas, startChoiceNow, type ChoiceItem, type HabitIdea, type NextChoice, type Offer } from '../../lib/api';
 import { Lazy } from '../lazy/Lazy';
 import { ResearchNote } from './ResearchNote';
+import { ExtraHabitWarning } from './ExtraHabitWarning';
 import { IconCheck, IconChevron, IconDown, IconUp } from '../../ui/icons';
 import { OptionSheet, TextSheet } from '../../ui/Sheet';
 
@@ -25,7 +26,7 @@ export function ChoiceCard({ choice, onChanged, collapsed = false, onCollapse }:
   onCollapse?: (collapsed: boolean) => void;
 }) {
   const [ideas, setIdeas] = useState<HabitIdea[]>([]);
-  const [sheet, setSheet] = useState<'menu' | 'own' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'own' | 'now' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const swap = choice.kind === 'swap';
@@ -113,10 +114,38 @@ export function ChoiceCard({ choice, onChanged, collapsed = false, onCollapse }:
       <button className="soft-row" disabled={busy} onClick={() => setSheet('menu')}>
         Vlastní nebo ze zásobníku <IconChevron />
       </button>
-      {!swap && chosen && <p className="small muted" style={{ fontWeight: 600 }}>Volbu můžeš změnit až do odemčení.</p>}
+      {!swap && chosen && (
+        <>
+          <p className="small muted" style={{ fontWeight: 600 }}>Volbu můžeš změnit až do odemčení.</p>
+          <button className="btn ghost block" disabled={busy} onClick={() => setSheet('now')}>
+            Přidat hned{chosenName ? `: ${chosenName}` : ''}
+          </button>
+        </>
+      )}
       {swap && <p className="small muted" style={{ fontWeight: 600 }}>Vybraný návyk začne zítra místo toho, který nešel.</p>}
       {error && <p className="error small">{error}</p>}
 
+      {sheet === 'now' && (
+        <ExtraHabitWarning
+          short
+          busy={busy}
+          confirmLabel="Přidat hned"
+          onCancel={() => setSheet(null)}
+          onConfirm={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await startChoiceNow(choice.id);
+              setSheet(null);
+              onChanged();
+            } catch (e) {
+              setSheet(null);
+              setError((e as Error).message);
+            }
+            setBusy(false);
+          }}
+        />
+      )}
       {sheet === 'menu' && (
         <OptionSheet
           title="Vlastní nebo ze zásobníku"
