@@ -2,19 +2,28 @@ import { useEffect, useState } from 'react';
 import { chooseNext, listIdeas, type ChoiceItem, type HabitIdea, type NextChoice, type Offer } from '../../lib/api';
 import { Lazy } from '../lazy/Lazy';
 import { ResearchNote } from './ResearchNote';
-import { IconCheck, IconChevron } from '../../ui/icons';
+import { IconCheck, IconChevron, IconDown, IconUp } from '../../ui/icons';
 import { OptionSheet, TextSheet } from '../../ui/Sheet';
 
 const CATEGORY_CLASS: Record<string, string> = {
   Pohyb: 'c-coral', Spánek: 'c-sky', Mysl: 'c-lilac', Digitální: 'c-sun', Výživa: 'c-leaf', Osobní: 'c-sun', 'Můj nápad': 'c-leaf',
 };
 
+const shortDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+
 const sameItem = (a: ChoiceItem | null, o: Offer) =>
   !!a && (('library_habit_id' in a && a.library_habit_id === o.library_habit_id) || ('idea_id' in a && a.idea_id === o.idea_id));
 
 // Výběr dalšího návyku: 3 návrhy + nápad ze zásobníku nebo vlastní.
 // U odemčení jde volbu měnit až do dne odemčení, u výměny návyk hned začíná.
-export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChanged: () => void }) {
+// Po výběru jde karta sbalit do jednoho řádku (Dnešek ji pak ukáže až dole).
+export function ChoiceCard({ choice, onChanged, collapsed = false, onCollapse }: {
+  choice: NextChoice;
+  onChanged: () => void;
+  collapsed?: boolean;
+  onCollapse?: (collapsed: boolean) => void;
+}) {
   const [ideas, setIdeas] = useState<HabitIdea[]>([]);
   const [sheet, setSheet] = useState<'menu' | 'own' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,12 +53,36 @@ export function ChoiceCard({ choice, onChanged }: { choice: NextChoice; onChange
   const chosenOther = chosen && !choice.offers.some((o) => sameItem(chosen, o))
     ? 'name' in chosen ? chosen.name : 'idea_id' in chosen ? ideas.find((i) => i.id === chosen.idea_id)?.name : undefined
     : undefined;
+  const chosenName = chosen ? choice.offers.find((o) => sameItem(chosen, o))?.name ?? chosenOther : undefined;
+
+  if (collapsed && chosen) {
+    return (
+      <section className="card qcard collapsed" aria-label={swap ? 'Vybraný náhradní návyk' : 'Vybraný další návyk'}>
+        <button className="qcard-toggle" aria-expanded={false} onClick={() => onCollapse?.(false)}>
+          <Lazy mood={choice.mood} size={36} />
+          <span style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <span className="small muted" style={{ fontWeight: 700 }}>
+              {swap ? 'Náhradní návyk' : 'Další návyk'}
+              {!swap && choice.planned_unlock_on && ` · od ${shortDate(choice.planned_unlock_on)}`}
+            </span>
+            <span style={{ fontWeight: 800 }}>{chosenName ?? 'Vybráno'}</span>
+          </span>
+          <IconDown />
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="card qcard" aria-label={swap ? 'Výběr náhradního návyku' : 'Výběr dalšího návyku'}>
       <div className="lazy-q">
         <Lazy mood={choice.mood} size={52} />
-        <p style={{ fontSize: 16 }}>{choice.text}</p>
+        <p style={{ fontSize: 16, flex: 1 }}>{choice.text}</p>
+        {chosen && onCollapse && (
+          <button className="icon-btn plain" aria-label="Sbalit a přesunout dolů" aria-expanded onClick={() => onCollapse(true)}>
+            <IconUp />
+          </button>
+        )}
       </div>
 
       <ul className="offer-list">

@@ -25,10 +25,18 @@ function longDate(iso: string) {
 }
 
 // Splněné návyky (po doběhnutí oslavy) jdou na konec, jinak zůstává pořadí ze serveru.
-function sortSettled(list: TodayHabit[], date: string, justDone: Set<string>) {
+// Když je hotové všechno, poslední odškrtnutý zůstane na svém místě (prev = dosavadní pořadí).
+function sortSettled(list: TodayHabit[], date: string, justDone: Set<string>, prev: string[] | null) {
   const settled = (h: TodayHabit) => (h.logs[date]?.done ?? false) && !justDone.has(h.id);
+  if (prev && list.length > 0 && list.every(settled)) {
+    const byId = new Map(list.map((h) => [h.id, h]));
+    if (prev.length === list.length && prev.every((id) => byId.has(id))) return prev.map((id) => byId.get(id)!);
+  }
   return [...list.filter((h) => !settled(h)), ...list.filter(settled)];
 }
+
+// Sbalená karta výběru dalšího návyku (pamatuje se podle id výběru).
+const CHOICE_COLLAPSED_KEY = 'rule.choiceCollapsed';
 
 export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const [data, setData] = useState<Today | null>(null);
@@ -39,6 +47,16 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const [noteFor, setNoteFor] = useState<TodayHabit | null>(null);
   // klepnutí na připomínku otevře aplikaci s ?habit=<id>
   const [focusId] = useState(() => new URLSearchParams(location.search).get('habit'));
+  const [collapsedChoice, setCollapsedChoice] = useState(() => localStorage.getItem(CHOICE_COLLAPSED_KEY));
+  const collapseChoice = (id: string, collapsed: boolean) => {
+    if (collapsed) localStorage.setItem(CHOICE_COLLAPSED_KEY, id);
+    else localStorage.removeItem(CHOICE_COLLAPSED_KEY);
+    setCollapsedChoice(collapsed ? id : null);
+    // rozbalená karta je zase nahoře, tak k ní dojedeme
+    if (!collapsed) requestAnimationFrame(() => document.querySelector('.qcard')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  // pořadí naposledy vykresleného seznamu (pro den a záložku Dnes/Včera)
+  const shownOrder = useRef<{ date: string; ids: string[] } | null>(null);
 
   const load = useCallback(async () => {
     // nejdřív odeslat, co se zapsalo bez připojení
@@ -151,6 +169,11 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   // série zahrnuje i dnešek, jakmile je laťka splněná
   const streakNow = data.streak.current + (data.today.met ? 1 : 0);
   const longest = Math.max(data.streak.longest, streakNow);
+  // sbalit jde jen už vybranou volbu; sbalená karta jede na konec stránky
+  const choiceCollapsed = !!data.choice?.chosen && collapsedChoice === data.choice.id;
+  const prevOrder = shownOrder.current?.date === date ? shownOrder.current.ids : null;
+  const shownHabits = sortSettled(data.habits, date, justDone, prevOrder);
+  shownOrder.current = { date, ids: shownHabits.map((h) => h.id) };
 
   async function save(h: TodayHabit, done: boolean, note: string | null) {
     // okamžitá odezva, pravdu pak vrátí server
@@ -220,7 +243,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       )}
 
       {data.check_in && <CheckInCard checkIn={data.check_in} hasChoice={!!data.choice?.chosen} onChanged={load} />}
-      {data.choice && <ChoiceCard choice={data.choice} onChanged={load} />}
+      {data.choice && !choiceCollapsed && (
+        <ChoiceCard choice={data.choice} onChanged={load} onCollapse={(c) => collapseChoice(data.choice!.id, c)} />
+      )}
 
       <section className="card streak-card" aria-label="Série">
         <div className="row" style={{ gap: 12 }}>
@@ -301,7 +326,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         </div>
       ) : (
         <ul className="habit-list" ref={listRef}>
-          {sortSettled(data.habits, date, justDone).map((h) => {
+          {shownHabits.map((h) => {
             const entry = h.logs[date];
             const done = entry?.done ?? false;
             const settled = done && !justDone.has(h.id);
@@ -328,6 +353,10 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
             );
           })}
         </ul>
+      )}
+
+      {data.choice && choiceCollapsed && (
+        <ChoiceCard choice={data.choice} onChanged={load} collapsed onCollapse={(c) => collapseChoice(data.choice!.id, c)} />
       )}
 
       {noteFor && (
