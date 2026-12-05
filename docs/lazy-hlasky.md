@@ -2,7 +2,7 @@
 
 ## Tón hlasu ve zkratce
 
-108 hlášek pro 12 událostí, 9 variant na každou. Revize 27. 11. 2026: přepsáno do přirozené češtiny a opravena shoda s čísly a rody. Každou hlášku jde kontrolovat proti čtyřem pilířům a hranicím níže.
+117 hlášek pro 13 událostí, 9 variant na každou. Revize 27. 11. 2026: přepsáno do přirozené češtiny a opravena shoda s čísly a rody. Každou hlášku jde kontrolovat proti čtyřem pilířům a hranicím níže.
 
 - **Pilíře:** drzý, ale na tvé straně · lenost jako filozofie, stačí málo · krátce, nanejvýš 2 věty · upřímný, ne kazatel.
 - **Hranice:** neuráží člověka, nevyčítá selhání, nevydírá emocemi, nerozhoduje za uživatele, nehodnotí poznámky, nedává zdravotní rady, nemluví sprostě.
@@ -181,3 +181,19 @@ Hlášky 1–5, 8 a 9 se ukazují u návrhu zmenšení (volby Zmenšit, Vyměnit
 7. „{navyk}“ zatím nesedí ani v menší verzi. Zkusíme jiný návyk, nebo počkáme ještě dva týdny?
 8. Já bych ten návyk rovnou zmenšil, ale rozhoduješ ty. Zmenšit, vyměnit, nebo nechat?
 9. Návyk, který nejde, není prohra, jen špatná velikost. Zkusíme menší?
+
+## Návyk navíc
+
+Lazy upozorní, když si uživatel sám přidává další návyk mimo běžné odemykání. Varuje před přehlcením, ale nezakazuje: přidat jde vždycky, rozhoduje uživatel. Pod hláškou aplikace krátce vysvětlí proč (zaběhnutí návyku trvá zhruba dva měsíce, víc změn najednou se hůř udrží).
+
+**Návyk navíc** · nálada klidná · dialog
+
+1. Jeden návyk za měsíc a za rok jich máš dvanáct, které drží. Já bych počkal, ale rozhoduješ ty.
+2. Pomalu se dojde dál. Jeden návyk za měsíc dá za rok dvanáct stabilních.
+3. Na dvou větvích najednou se dobře neleží. Jeden nový návyk za měsíc a za rok jich máš dvanáct.
+4. Novému návyku trvá zhruba dva měsíce, než jde sám. Nespěchej, já taky nespěchám.
+5. Chápu, jde ti to. Jen ať se nový návyk nepřetlačuje s těmi, které se teprve usazují.
+6. Dvanáct návyků za rok, když přidáš jeden za měsíc. To je tempo, které schvaluju. 🦥
+7. Přidat můžeš, jen ho udělej malý. Malé návyky vydrží, velké se rády rozpadnou.
+8. Moc nového najednou a rozpadne se všechno. Radši po jednom, v klidu.
+9. Já zvládám jednu věc denně a ještě odpočívám. Jeden nový návyk za měsíc je pořád slušné tempo.

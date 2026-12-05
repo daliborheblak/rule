@@ -14,6 +14,7 @@ const EVENTS = {
   'Nabídka dalšího návyku (týden předem)': 'next_offer',
   'Odemčení nového návyku': 'unlock',
   'Návrh zmenšení nebo výměny': 'struggle',
+  'Návyk navíc': 'extra_habit',
 };
 const MOODS = { popichující: 'teasing', spokojená: 'content', oslavující: 'celebrating', spící: 'sleeping', klidná: 'calm' };
 

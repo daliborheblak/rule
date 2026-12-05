@@ -191,7 +191,7 @@ ok((await summary(H, th)) === '-4:done -3:missed -2:done -1:frozen', `zmrazení 
 
 // ===========================================================================
 console.log('\n— Fáze 2: hlášky');
-ok((await q(`select count(*)::int c from lazy_message`))[0].c === 108, '108 šablon hlášek');
+ok((await q(`select count(*)::int c from lazy_message`))[0].c === 117, '117 šablon hlášek');
 const r = (await q(`select app.render_message('{serie}|{nejdelsi}|{zbyva}|{zmrazeni}|„{navyk}“', $1) x`,
   [{ serie: 3, nejdelsi: 1, zbyva: 5, zmrazeni: 2, navyk: 'Voda' }]))[0].x;
 ok(r === '3 dny|1 den|5 návyků|2 zmrazení|„Voda“', `dosazení a skloňování (${r})`);

@@ -9,7 +9,7 @@ Osobní gamifikovaná PWA pro postupné zavádění návyků (styl Duolingo). Za
 - `docs/business-analyza.md` – co a proč (vize, funkce, gamifikace)
 - `docs/technicka-analyza.md` – jak (stack, datový model, pravidla, API, fáze, hraniční případy)
 - `docs/knihovna-navyku.md` – návrhy návyků do knihovny se zdroji
-- `docs/lazy-hlasky.md` – tone of voice avatara Lazy a 108 hlášek
+- `docs/lazy-hlasky.md` – tone of voice avatara Lazy a 117 hlášek
 
 Když se podklady a tento soubor rozcházejí, platí `docs/technicka-analyza.md`. Na nejasnosti se zeptej, nic nedomýšlej.
 

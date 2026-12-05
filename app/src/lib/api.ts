@@ -182,6 +182,12 @@ export async function setEveningTime(time: string) {
   check(await supabase.from('settings').update({ evening_summary_time: time }).eq('user_id', data.user!.id));
 }
 
+// Náhodná hláška Lazyho k události, kterou vybírá klient (bez proměnných, např. „extra_habit“).
+export async function getLazyLine(event: string): Promise<{ mood: Mood; text: string } | null> {
+  const rows = check(await supabase.from('lazy_message').select('mood, text').eq('event', event)) as { mood: Mood; text: string }[];
+  return rows.length ? rows[Math.floor(Math.random() * rows.length)] : null;
+}
+
 // --- Fáze 3: knihovna, onboarding, postup ---------------------------------
 
 export async function getLibrary(): Promise<LibraryHabit[]> {
