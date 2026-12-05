@@ -1,5 +1,5 @@
 // Vlastní service worker: aplikace se otevře i bez připojení (poslední verze shellu)
-// a přijímá Web Push notifikace. Data se bez připojení nenačtou; offline fronta je fáze 4.
+// a přijímá Web Push notifikace. Data se bez připojení nenačtou (odškrtnutí počkají ve frontě aplikace).
 const CACHE = 'rule-shell-v10';
 const SCOPE = new URL(self.registration.scope);
 

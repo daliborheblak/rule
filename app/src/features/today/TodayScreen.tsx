@@ -24,6 +24,13 @@ function longDate(iso: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+// Čas uložených dat pro offline banner; starší než dnešek i s datem.
+function offlineStamp(iso: string) {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })} ${time}`;
+}
+
 // Splněné návyky (po doběhnutí oslavy) jdou na konec, jinak zůstává pořadí ze serveru.
 // Když je hotové všechno, poslední odškrtnutý zůstane na svém místě (prev = dosavadní pořadí).
 function sortSettled(list: TodayHabit[], date: string, justDone: Set<string>, prev: string[] | null) {
@@ -67,7 +74,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       rememberToday(t);
       setOfflineSince(null);
       setIconBadge(t.habits.filter((h) => !h.logs[t.local_date]?.done).length);
-      setError(rejected.length ? `Některá offline odškrtnutí server nepřijal: ${rejected[0]}` : null);
+      setError(rejected.length ? `Některá odškrtnutí zapsaná bez připojení se nepodařilo uložit: ${rejected[0]}` : null);
     } catch (e) {
       const cached = isNetworkError(e) ? lastToday() : null;
       if (cached) {
@@ -220,7 +227,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
               <IconStar size={14} stroke={2.6} /> Level {data.level}
             </span>
           )}
-          <span className="chip c-sky" aria-label={`Zmrazení: ${data.streak.freezes}`}>
+          <span className="chip c-sky" aria-label={`Zmrazení série v zásobě: ${data.streak.freezes}`}>
             <IconSnow size={14} stroke={2.6} /> {data.streak.freezes}
           </span>
         </div>
@@ -236,8 +243,8 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
       {offlineSince && (
         <div className="banner sky" role="status">
           <span className="small" style={{ fontWeight: 700 }}>
-            Jsi offline, data jsou z {new Date(offlineSince).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}. Odškrtnutí se
-            uloží a odešlou, až bude připojení.
+            Jsi offline, data jsou z {offlineStamp(offlineSince)}. Odškrtnutí se
+            uloží a odešlou, až budeš zase online.
           </span>
         </div>
       )}
@@ -273,7 +280,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
 
       {tzMismatch && (
         <div className="banner">
-          <span className="small" style={{ fontWeight: 700 }}>Telefon je v pásmu {tzMismatch}. Přepnout?</span>
+          <span className="small" style={{ fontWeight: 700 }}>Telefon je v jiném časovém pásmu ({tzMismatch}). Počítat dny podle něj?</span>
           <button
             className="btn small sun"
             onClick={async () => {
@@ -346,7 +353,7 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
                   )}
                 </div>
                 <button className={`check${done ? ' on' : ''}${popId === h.id ? ' pop' : ''}`} aria-pressed={done}
-                  aria-label={done ? `Vrátit: ${h.name}` : `Hotovo: ${h.name}`} onClick={() => tap(h)}>
+                  aria-label={`Hotovo: ${h.name}`} onClick={() => tap(h)}>
                   {done && <IconCheck size={22} />}
                 </button>
               </li>

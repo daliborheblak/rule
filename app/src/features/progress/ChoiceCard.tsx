@@ -112,7 +112,7 @@ export function ChoiceCard({ choice, onChanged, collapsed = false, onCollapse }:
         </p>
       )}
       <button className="soft-row" disabled={busy} onClick={() => setSheet('menu')}>
-        Vlastní nebo ze zásobníku <IconChevron />
+        Vlastní nebo z mých nápadů <IconChevron />
       </button>
       {!swap && chosen && (
         <>
@@ -148,7 +148,7 @@ export function ChoiceCard({ choice, onChanged, collapsed = false, onCollapse }:
       )}
       {sheet === 'menu' && (
         <OptionSheet
-          title="Vlastní nebo ze zásobníku"
+          title="Vlastní nebo z mých nápadů"
           value=""
           options={[...otherIdeas.map((i) => ({ value: i.id, label: i.name, sub: i.target_text ?? undefined })), { value: '__own', label: 'Napsat vlastní návyk…' }]}
           onClose={() => setSheet(null)}

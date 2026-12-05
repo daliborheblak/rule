@@ -53,7 +53,7 @@ export function StreakPath(props: {
         {tiles.map((t) => {
           const isUnlock = t.kind === 'future' && t.date === props.unlockOn;
           const isBadge = t.kind === 'future' && t.date === badgeDate;
-          const marks = [isBadge ? `odznak ${props.badge!.name}` : null, isUnlock ? 'nový návyk' : null].filter(Boolean);
+          const marks = [isBadge ? `odznak „${props.badge!.name}“` : null, isUnlock ? 'možná další návyk' : null].filter(Boolean);
           const cls = isUnlock ? 'ms-unlock' : isBadge ? 'ms-badge' : t.kind;
           const label = `${dayLabel(t.date)}: ${[LABEL[t.kind], ...marks].join(', ')}`;
           return (
@@ -66,8 +66,8 @@ export function StreakPath(props: {
       </ol>
       {((badgeIn !== null && badgeIn > 0) || (unlockIn !== null && unlockIn >= 0)) && (
         <div className="milestones">
-          {badgeIn !== null && badgeIn > 0 && <span>{props.badge!.name} za {days(badgeIn)}</span>}
-          {unlockIn !== null && unlockIn >= 0 && <span>Nový návyk {unlockIn === 0 ? 'dnes' : `za ${days(unlockIn)}`}</span>}
+          {badgeIn !== null && badgeIn > 0 && <span>Odznak „{props.badge!.name}“ za {days(badgeIn)}</span>}
+          {unlockIn !== null && unlockIn >= 0 && <span>{unlockIn === 0 ? 'Dnes se rozhodne o dalším návyku' : `Další návyk za ${days(unlockIn)}, když to vydrží`}</span>}
         </div>
       )}
     </>

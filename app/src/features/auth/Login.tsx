@@ -20,7 +20,7 @@ export function Login() {
       options: { shouldCreateUser: false }, // registrace je uzavřená
     });
     setBusy(false);
-    if (error) setError('Kód se nepodařilo poslat. Zkontroluj e-mail, nebo to zkus za chvíli.');
+    if (error) setError('Kód se nepodařilo poslat. Zkontroluj adresu, nebo to zkus za chvíli.');
     else setStep('code');
   }
 
@@ -30,7 +30,7 @@ export function Login() {
     setError(null);
     const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
     setBusy(false);
-    if (error) setError('Kód nesedí nebo vypršel.');
+    if (error) setError('Kód nesedí nebo už vypršel. Nový si necháš poslat přes Zpět k e-mailu.');
   }
 
   return (
@@ -61,10 +61,10 @@ export function Login() {
                 onChange={(e) => setCode(e.target.value)} style={{ letterSpacing: '0.3em', textAlign: 'center', fontSize: 22 }} />
             </label>
             <button className="btn primary block" disabled={busy}>
-              {busy ? 'Ověřuji…' : 'Přihlásit'}
+              {busy ? 'Ověřuji…' : 'Přihlásit se'}
             </button>
             <button type="button" className="link" onClick={() => setStep('email')}>
-              Jiný e-mail
+              Zpět k e-mailu
             </button>
           </form>
         )}

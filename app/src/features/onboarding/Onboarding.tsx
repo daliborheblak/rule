@@ -115,8 +115,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           <Lazy mood="content" size={132} />
           <h1 className="title">Vítej v RULE</h1>
           <p style={{ fontWeight: 600, fontSize: 17 }}>
-            Návyky tu přibývají postupně. Začneš jedním nebo pár malými kroky; další přijde, až ti ty první půjdou samy (aspoň 80 % dní za dva
-            týdny) a potvrdíš, že na něj máš chuť.
+            Návyky tu přibývají postupně. Začneš jedním nebo pár malými návyky. Další přibude, až ti ten nejnovější půjde sám (aspoň 80 % dní
+            za dva týdny) a potvrdíš, že na další máš chuť.
           </p>
           <span className="chip c-leaf">Pro sérii stačí splnit polovinu dnešních návyků</span>
           <button className="btn sun block" style={{ marginTop: 8 }} onClick={() => setStep(1)}>
@@ -129,7 +129,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <section className="stack">
           <div className="stack-tight">
             <h1 className="title" style={{ fontSize: 28 }}>K čemu se chceš dostat?</h1>
-            <p className="muted" style={{ fontWeight: 600 }}>Klidně víc návyků. Potom je seřadíš a zvolíš, kolika začneš hned.</p>
+            <p className="muted" style={{ fontWeight: 600 }}>Klidně vyber víc. Potom je seřadíš a zvolíš, s kolika začneš.</p>
           </div>
           {categories.map((cat) => (
             <div key={cat} className="stack-tight" style={{ gap: 10 }}>
@@ -184,13 +184,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             ))}
           </ol>
           <div className="card pad row space">
-            <span style={{ fontWeight: 800 }}>Začít hned s</span>
+            <span style={{ fontWeight: 800 }}>Začít s</span>
             <div className="stepper">
-              <button className="icon-btn plain" aria-label="Méně" disabled={count <= 1} onClick={() => setStartCount(count - 1)}>
+              <button className="icon-btn plain" aria-label="Ubrat návyk" disabled={count <= 1} onClick={() => setStartCount(count - 1)}>
                 <IconMinus size={18} />
               </button>
               <strong className="h" style={{ fontSize: 20 }} aria-live="polite">{habitsWord(count)}</strong>
-              <button className="icon-btn plain" aria-label="Víc" disabled={count >= order.length} onClick={() => setStartCount(count + 1)}>
+              <button className="icon-btn plain" aria-label="Přidat návyk" disabled={count >= order.length} onClick={() => setStartCount(count + 1)}>
                 <IconPlus size={18} />
               </button>
             </div>
@@ -204,7 +204,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <section className="stack">
           <div className="stack-tight">
             <h1 className="title" style={{ fontSize: 28 }}>Nastav první {count === 1 ? 'návyk' : 'návyky'}</h1>
-            <p className="muted" style={{ fontWeight: 600 }}>Cíl si uprav podle sebe. Začínají zítra.</p>
+            <p className="muted" style={{ fontWeight: 600 }}>Cíl si uprav podle sebe. {count === 1 ? 'Začíná' : 'Začínají'} zítra.</p>
           </div>
           {order.slice(0, count).map((key) => {
             const d = detail(key);
@@ -262,7 +262,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           onSave={(pos) => { moveTo(renumber, pos - 1); setRenumber(null); }} />
       )}
       {newIdea && (
-        <TextSheet title="Vlastní návyk" hint="Uloží se do tvých nápadů." value="" placeholder="Např. Čtení 10 minut" maxLength={80} required
+        <TextSheet title="Vlastní návyk" hint="Přibude mezi tvé nápady, pak ho zaškrtni." value="" placeholder="Např. Čtení 10 minut" maxLength={80} required
           onClose={() => setNewIdea(false)}
           onSave={async (name) => {
             setNewIdea(false);

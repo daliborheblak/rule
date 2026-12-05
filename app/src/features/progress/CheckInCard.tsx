@@ -48,14 +48,14 @@ export function CheckInCard(props: { checkIn: CheckIn; hasChoice: boolean; onCha
         <div className="row wrap" style={{ gap: 10 }}>
           {checkIn.kind === 'shrink' && (
             <button className="btn sun" style={{ flex: '1 1 100%' }} disabled={busy} onClick={() => setShrinking(true)}>
-              Zmenšit
+              Zmenšit cíl
             </button>
           )}
           <button className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => answer('swap')}>
             Vyměnit
           </button>
           <button className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => answer('keep')}>
-            Nechat
+            Nechat tak
           </button>
         </div>
       )}
@@ -64,7 +64,7 @@ export function CheckInCard(props: { checkIn: CheckIn; hasChoice: boolean; onCha
       {shrinking && (
         <TextSheet
           title={`Menší cíl pro „${checkIn.habit.name}“`}
-          hint={checkIn.habit.target_text ? `Teď: ${checkIn.habit.target_text}. Okno 14 dní začne znovu.` : 'Okno 14 dní začne znovu.'}
+          hint={checkIn.habit.target_text ? `Teď: ${checkIn.habit.target_text}. Úspěšnost se začne počítat znovu od dneška.` : 'Úspěšnost se začne počítat znovu od dneška.'}
           value={checkIn.suggestion ?? checkIn.habit.target_text ?? ''}
           maxLength={160}
           required

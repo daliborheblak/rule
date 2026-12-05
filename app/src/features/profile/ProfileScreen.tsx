@@ -19,8 +19,8 @@ const PUSH_LABEL: Record<PushState, { text: string; cls: string }> = {
   default: { text: 'Vypnuté', cls: 'c-sun' },
   denied: { text: 'Zakázané', cls: 'c-coral' },
   'needs-install': { text: 'Jen z plochy', cls: 'c-sun' },
-  unsupported: { text: 'Nepodporováno', cls: '' },
-  'not-configured': { text: 'Nenastaveno', cls: '' },
+  unsupported: { text: 'Nepodporované', cls: '' },
+  'not-configured': { text: 'Nenastavené', cls: '' },
 };
 
 type SheetKind = 'tz' | 'day' | 'evening' | 'push' | 'theme' | 'reset' | null;
@@ -84,7 +84,7 @@ export function ProfileScreen() {
       <section>
         <h2 className="group-title">Připomínky</h2>
         <div className="card rows">
-          <ValueRow label="Notifikace" value={<span className={`chip sm ${PUSH_LABEL[push].cls}`}>{PUSH_LABEL[push].text}</span>}
+          <ValueRow label="Na tomhle telefonu" value={<span className={`chip sm ${PUSH_LABEL[push].cls}`}>{PUSH_LABEL[push].text}</span>}
             onClick={() => setSheet('push')} />
           <ValueRow label="Večerní upozornění" value={evening ? <span className="chip sm c-sun">{evening.replace(/^0(\d):/, '$1:')}</span> : '…'}
             onClick={() => setSheet('evening')} />
@@ -101,7 +101,7 @@ export function ProfileScreen() {
       <section>
         <h2 className="group-title">Účet</h2>
         <div className="card rows">
-          <ValueRow label="Odhlásit" chevron={false} onClick={() => supabase.auth.signOut()} />
+          <ValueRow label="Odhlásit se" chevron={false} onClick={() => supabase.auth.signOut()} />
         </div>
       </section>
 
@@ -116,7 +116,7 @@ export function ProfileScreen() {
           onClose={() => setSheet(null)} onPick={(tz) => saveProfile({ timezone: tz })} />
       )}
       {sheet === 'day' && profile && (
-        <OptionSheet title="Nový den začíná v" hint="Odškrtnutí po půlnoci se do té doby počítá ke včerejšku." value={profile.day_start_hour} grid
+        <OptionSheet title="Nový den začíná v" hint={profile.day_start_hour > 0 ? `Odškrtnutí po půlnoci se do ${profile.day_start_hour}:00 počítá ke včerejšku.` : "Den končí o půlnoci."} value={profile.day_start_hour} grid
           options={[0, 1, 2, 3, 4, 5, 6].map((h) => ({ value: h, label: `${h}:00` }))}
           onClose={() => setSheet(null)} onPick={(h) => saveProfile({ day_start_hour: h })} />
       )}
@@ -135,7 +135,7 @@ export function ProfileScreen() {
           }} />
       )}
       {sheet === 'push' && (
-        <Sheet title="Notifikace" onClose={() => { setPush(pushState()); setSheet(null); }}>
+        <Sheet title="Připomínky" onClose={() => { setPush(pushState()); setSheet(null); }}>
           <NotificationSetup />
         </Sheet>
       )}
@@ -158,8 +158,8 @@ function ResetSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Začít znovu" onClose={onClose}>
       <p style={{ fontWeight: 600 }}>
-        Natrvalo smaže všechny návyky, odškrtnutí, poznámky, sérii, zmrazení a odznaky. Vrátit to nejde. Tvoje vlastní návyky se uloží do
-        zásobníku nápadů, profil a připomínky zůstanou.
+        Natrvalo smaže všechny návyky, odškrtnutí, poznámky a odznaky. Série, level i zmrazení se vrátí na začátek. Vrátit to nejde.
+        Tvoje vlastní návyky se uloží do Mých nápadů. Profil, motiv a nastavení připomínek zůstanou.
       </p>
       <label className="stack-tight">
         <span style={{ fontWeight: 800 }}>Pro potvrzení napiš SMAZAT</span>

@@ -42,7 +42,7 @@ async function save(sub: PushSubscription) {
     },
     { onConflict: 'endpoint' },
   );
-  if (error) throw new Error('Odběr notifikací se nepodařilo uložit.');
+  if (error) throw new Error('Připomínky se nepodařilo zapnout. Zkus to znovu.');
 }
 
 // Musí běžet přímo po klepnutí na tlačítko (iOS jinak žádost nezobrazí).
@@ -50,9 +50,15 @@ export async function enablePush(): Promise<PushState> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission as PushState;
   const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidPublicKey!) }));
+  let sub: PushSubscription;
+  try {
+    sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidPublicKey!) }));
+  } catch {
+    // chyba prohlížeče je anglicky a technicky (např. „push service error“)
+    throw new Error('Telefon teď připomínky nezapnul. Zkus to znovu za chvíli.');
+  }
   await save(sub);
   return 'granted';
 }

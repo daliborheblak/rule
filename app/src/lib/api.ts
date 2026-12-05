@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { Mood } from '../features/lazy/Lazy';
+import { habits as habitsWord } from './plural';
 
 export type HabitType = 'check' | 'check_note' | 'quantity';
 export type HabitState = 'planned' | 'learning' | 'stable' | 'mastered' | 'paused' | 'archived';
@@ -121,7 +122,21 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 }
 
 function translate(msg: string): string {
-  if (/Failed to fetch|NetworkError/i.test(msg)) return 'Nepodařilo se spojit se serverem. Zkus to znovu.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Nepodařilo se spojit se serverem. Zkus to znovu.';
+  if (/JWT expired|invalid JWT|Nepřihlášen/i.test(msg)) return 'Přihlášení vypršelo. Přihlas se znovu.';
+  if (/violates check constraint|value too long/i.test(msg)) return 'Některý údaj chybí nebo je moc dlouhý. Oprav ho a zkus to znovu.';
+  if (/row-level security|permission denied/i.test(msg)) return 'Tohle se nepodařilo uložit. Načti aplikaci znovu a zkus to ještě jednou.';
+  // texty chyb z databázových funkcí (migrace jsou nasazené, proto se hladí až tady)
+  const start = msg.match(/Počet návyků na start musí být mezi 1 a (\d+)/);
+  if (start) return `Na začátek můžeš vybrat 1 až ${habitsWord(Number(start[1]))}.`;
+  if (/^Návyky už máš/.test(msg)) return 'Návyky už máš. Pro nový začátek použij v Profilu Začít znovu.';
+  if (/Check-in už je zodpovězený/.test(msg)) return 'Na tuhle otázku už máš odpověď.';
+  if (/Návyk v knihovně neexistuje/.test(msg)) return 'Tenhle návyk už v knihovně není.';
+  if (/Nápad v zásobníku neexistuje/.test(msg)) return 'Tenhle nápad už mezi tvými nápady není.';
+  if (/^Návyk neexistuje/.test(msg)) return 'Tenhle návyk už neexistuje.';
+  if (/Neplatná odpověď/.test(msg)) return 'Tuhle odpověď teď nejde použít.';
+  if (/Chybí hlášky pro událost/.test(msg)) return 'Lazy teď nemá co říct. Zkus to později.';
+  if (/Klíč záznamu nelze měnit/.test(msg)) return 'Tenhle záznam nejde přesunout na jiný den.';
   return msg;
 }
 

@@ -100,7 +100,7 @@ export function HabitsScreen() {
     <main className="screen">
       <div className="row space">
         <h1 className="title">Návyky</h1>
-        <button className="icon-btn sun" aria-label="Nový návyk" onClick={() => (active.length > 0 ? setWarnExtra(true) : setOpen('new'))}>
+        <button className="icon-btn sun" aria-label="Přidat návyk" onClick={() => (active.length > 0 ? setWarnExtra(true) : setOpen('new'))}>
           <IconPlus />
         </button>
       </div>
@@ -121,7 +121,7 @@ export function HabitsScreen() {
       )}
 
       <section className="stack-tight gap-more">
-        <h2 style={{ fontSize: 22 }}>Zásobník nápadů</h2>
+        <h2 style={{ fontSize: 22 }}>Moje nápady</h2>
         <p className="small muted" style={{ fontWeight: 600 }}>Lazy ti je nabídne, až přijde čas na další návyk.</p>
         <div className="ideas" style={{ marginTop: 4 }}>
           {ideas.map((i, n) => (
@@ -151,7 +151,7 @@ export function HabitsScreen() {
       )}
       {ideaSheet && ideaSheet !== 'new' && (
         <OptionSheet title={ideaSheet.name} hint={ideaSheet.target_text ?? undefined} value=""
-          options={[{ value: 'delete', label: 'Smazat nápad' }, { value: 'keep', label: 'Nechat v zásobníku' }]}
+          options={[{ value: 'delete', label: 'Smazat nápad' }, { value: 'keep', label: 'Nechat mezi nápady' }]}
           onClose={() => setIdeaSheet(null)}
           onPick={(v) => {
             const idea = ideaSheet;
@@ -200,16 +200,16 @@ function FieldSheets(props: {
     return <TextSheet title="Spouštěč" hint="Na co návyk navážeš." value={values.trigger ?? ''} maxLength={120} placeholder="po ranní kávě"
       onClose={onClose} onSave={(v) => onSave({ trigger_text: v || null })} />;
   if (field === 'reminder')
-    return <TimeSheet title="Připomínka" hint="Lazy se ozve jen, když návyk ještě nebude odškrtnutý." value={values.reminder?.slice(0, 5) ?? null}
+    return <TimeSheet title="Připomínka" hint="Lazy se ozve, jen když návyk ještě nebude odškrtnutý." value={values.reminder?.slice(0, 5) ?? null}
       presets={REMINDER_PRESETS} noneLabel="Bez připomínky" onClose={onClose} onSave={(v) => onSave({ reminder_time: v })} />;
   if (field === 'type')
-    return <OptionSheet title="Zapisování" value={values.type} onClose={onClose} onPick={(v) => onSave({ type: v })}
+    return <OptionSheet title="Způsob zápisu" value={values.type} onClose={onClose} onPick={(v) => onSave({ type: v })}
       options={[
         { value: 'check' as HabitType, label: 'Odškrtnutí', sub: 'Jedno klepnutí' },
         { value: 'check_note' as HabitType, label: 'S poznámkou', sub: 'Hotovo + krátký text, třeba co to bylo' },
       ]} />;
   if (field === 'shrink' && props.onShrink)
-    return <TextSheet title="Zmenšit cíl" hint={`Teď: ${values.target ?? values.name}. Okno 14 dní začne znovu.`} value={values.target ?? ''}
+    return <TextSheet title="Zmenšit cíl" hint={`Teď: ${values.target ?? values.name}. Úspěšnost se začne počítat znovu od dneška.`} value={values.target ?? ''}
       maxLength={160} required onClose={onClose} onSave={props.onShrink} />;
   return null;
 }
@@ -237,10 +237,10 @@ function HabitDetail(props: {
       </div>
 
       <section className="card detail-hero">
-        <SuccessRing pct={pct} size={96} label={pct === null ? 'Zatím bez dat' : `Úspěšnost ${pct} procent`} />
+        <SuccessRing pct={pct} size={96} label={pct === null ? 'Zatím bez dat' : `Úspěšnost ${pct} %`} />
         <div className="stack-tight">
           <span style={{ fontWeight: 800 }}>
-            {props.stat && props.stat.active_days ? `${props.stat.done_days} z ${props.stat.active_days} dní` : 'Zatím bez uzavřených dní'}
+            {props.stat && props.stat.active_days ? `${props.stat.done_days} z ${props.stat.active_days} ${props.stat.active_days === 1 ? 'dne' : 'dní'}` : 'Zatím bez uzavřených dní'}
           </span>
           <span className="small" style={{ fontWeight: 600 }}>za posledních {days(props.stat?.window_days ?? 14)}</span>
           <span className="row wrap" style={{ gap: 6 }}>
@@ -255,7 +255,7 @@ function HabitDetail(props: {
         <ValueRow label="Spouštěč" value={h.trigger_text} placeholder="Doplnit" onClick={() => setField('trigger')} />
         <ValueRow label="Připomínka" value={h.reminder_time ? <span className="chip sm c-sun">{hhmm(h.reminder_time)}</span> : null}
           placeholder="Vypnutá" onClick={() => setField('reminder')} />
-        <ValueRow label="Zapisování" value={TYPE_LABEL[h.type]} onClick={() => setField('type')} />
+        <ValueRow label="Způsob zápisu" value={TYPE_LABEL[h.type]} onClick={() => setField('type')} />
         <ValueRow label="Název" value={h.name} onClick={() => setField('name')} />
       </div>
 
@@ -280,13 +280,13 @@ function HabitDetail(props: {
           )}
           {h.state !== 'archived' && (
             <button className="btn danger" style={{ flex: 1 }}
-              onClick={() => confirm(`Ukončit „${h.name}“? Zmizí z Dneška, historie zůstane.`) && props.onPatch({ state: 'archived' })}>
+              onClick={() => confirm(`Ukončit „${h.name}“? Zmizí z obrazovky Dnes, historie zůstane.`) && props.onPatch({ state: 'archived' })}>
               Ukončit
             </button>
           )}
         </div>
         <p className="small muted center" style={{ fontWeight: 600 }}>
-          {h.state === 'paused' || h.state === 'archived' ? 'Obnovený návyk se počítá od zítřka.' : 'Ukončený návyk zmizí z Dneška, historie zůstane.'}
+          {h.state === 'paused' || h.state === 'archived' ? 'Obnovený návyk se počítá od zítřka.' : 'Ukončený návyk zmizí z obrazovky Dnes, historie zůstane.'}
         </p>
       </div>
 
@@ -320,7 +320,7 @@ function NewHabit(props: { nextPriority: number; onBack: () => void; onCreate: (
         <ValueRow label="Spouštěč" value={v.trigger} placeholder="Volitelné" onClick={() => setField('trigger')} />
         <ValueRow label="Připomínka" value={v.reminder ? <span className="chip sm c-sun">{hhmm(v.reminder)}</span> : null}
           placeholder="Vypnutá" onClick={() => setField('reminder')} />
-        <ValueRow label="Zapisování" value={TYPE_LABEL[v.type]} onClick={() => setField('type')} />
+        <ValueRow label="Způsob zápisu" value={TYPE_LABEL[v.type]} onClick={() => setField('type')} />
       </div>
       <p className="small muted" style={{ fontWeight: 600 }}>Do série se nový návyk počítá od zítřka.</p>
       {props.error && <p className="error">{props.error}</p>}

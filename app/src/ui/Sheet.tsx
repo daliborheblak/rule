@@ -155,7 +155,7 @@ export function TimeSheet(props: {
   return (
     <Sheet title={props.title} hint={props.hint} onClose={props.onClose}
       aside={<span className="sheet-value" aria-live="polite">{draft ? pretty(draft) : '–'}</span>}>
-      <div className="picks" role="group" aria-label="Předvolby">
+      <div className="picks" role="group" aria-label="Nabízené časy">
         {props.presets.map((p) => (
           <button key={p} type="button" className={draft === p && !custom ? 'pick on' : 'pick'} aria-pressed={draft === p && !custom}
             onClick={() => { setDraft(p); setCustom(''); }}>
@@ -163,7 +163,7 @@ export function TimeSheet(props: {
           </button>
         ))}
         {props.noneLabel && (
-          <button type="button" className={draft === null ? 'pick on' : 'pick'} aria-pressed={draft === null}
+          <button type="button" className={draft === null ? 'pick on' : 'pick'} aria-pressed={draft === null} aria-label={props.noneLabel}
             onClick={() => { setDraft(null); setCustom(''); }}>
             {props.noneLabel === 'Bez připomínky' ? 'Bez' : props.noneLabel}
           </button>
@@ -179,7 +179,7 @@ export function TimeSheet(props: {
             if (t) setDraft(t);
           }} />
       </label>
-      {bad && <p className="error small" style={{ marginTop: -8 }}>Napiš čas jako 21:45.</p>}
+      {bad && <p className="error small" style={{ marginTop: -8 }}>Napiš čas ve tvaru 21:45.</p>}
       <SheetButtons onCancel={props.onClose} onSave={() => props.onSave(draft)} saveDisabled={bad} />
     </Sheet>
   );

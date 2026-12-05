@@ -47,8 +47,8 @@ export function NotificationSetup({ compact = false }: { compact?: boolean }) {
         </>
       )}
       {!compact && state === 'granted' && <span style={{ fontWeight: 700 }}>Připomínky jsou zapnuté. Lazy se ozve v nastavených časech.</span>}
-      {!compact && state === 'unsupported' && <span className="muted" style={{ fontWeight: 600 }}>Tenhle prohlížeč notifikace neumí.</span>}
-      {!compact && state === 'not-configured' && <span className="muted" style={{ fontWeight: 600 }}>Notifikace zatím nejsou nastavené na serveru.</span>}
+      {!compact && state === 'unsupported' && <span className="muted" style={{ fontWeight: 600 }}>Tenhle prohlížeč připomínky neumí.</span>}
+      {!compact && state === 'not-configured' && <span className="muted" style={{ fontWeight: 600 }}>Připomínky nejsou v téhle verzi aplikace nastavené.</span>}
       {error && <span className="error small">{error}</span>}
     </>
   );

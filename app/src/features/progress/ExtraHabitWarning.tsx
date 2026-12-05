@@ -30,7 +30,7 @@ export function ExtraHabitWarning(props: {
       </div>
       {props.short ? (
         <p className="small muted" style={{ fontWeight: 600 }}>
-          Začne od zítřka, místo v den odemčení. Ostatní návyky se teprve usazují, tak ať je nový malý.
+          Začne už zítra, ne až v den odemčení. Ostatní návyky se teprve usazují, tak ten nový drž malý.
         </p>
       ) : (
         <div className="stack-tight small muted" style={{ fontWeight: 600 }}>

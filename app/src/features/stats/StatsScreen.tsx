@@ -66,7 +66,7 @@ export function StatsScreen() {
 
       <section className="stack-tight">
         <h2 style={{ fontSize: 22 }}>Úspěšnost po týdnech</h2>
-        <p className="small muted" style={{ fontWeight: 600 }}>Podíl splněných dní v týdnu. Čára je 80 %, hranice pro další návyk.</p>
+        <p className="small muted" style={{ fontWeight: 600 }}>Podíl splněných dní v týdnu. Čára na 80 % je hranice pro další návyk.</p>
         {stats.habits.length === 0 && <p className="muted small">Zatím žádné návyky.</p>}
         <div className="stack" style={{ gap: 12, marginTop: 4 }}>
           {stats.habits.map((h) => (
@@ -97,7 +97,7 @@ export function StatsScreen() {
       </section>
 
       {filterOpen && (
-        <OptionSheet title="Poznámky z návyku" value={habitFilter}
+        <OptionSheet title="Poznámky k návyku" value={habitFilter}
           options={[{ value: '', label: 'Všechny' }, ...notedHabits.map(([id, name]) => ({ value: id, label: name }))]}
           onClose={() => setFilterOpen(false)} onPick={(v) => { setHabitFilter(v); setFilterOpen(false); }} />
       )}
@@ -127,7 +127,7 @@ function Calendar({ calendar, today }: { calendar: Stats['calendar']; today: str
     return rows;
   }, [calendar, today]);
 
-  if (weeks.length === 0) return <p className="muted small" style={{ fontWeight: 600 }}>Kalendář se naplní po první uzavřené noci.</p>;
+  if (weeks.length === 0) return <p className="muted small" style={{ fontWeight: 600 }}>Kalendář se začne plnit, jakmile se uzavře první den.</p>;
   return (
     <>
       <div className="cal" role="table" aria-label="Kalendář plnění">
@@ -160,7 +160,7 @@ function WeeklyBars({ name, weeks }: { name: string; weeks: { week: string; acti
   const H = 100;
   const pct = (w: { active: number; done: number }) => (w.active ? Math.round((w.done / w.active) * 100) : null);
   const describe = (w: { week: string; active: number; done: number }) =>
-    w.active ? `Týden od ${fmt(w.week)}: ${w.done} z ${w.active} dní (${pct(w)} %)` : `Týden od ${fmt(w.week)}: návyk nebyl aktivní`;
+    w.active ? `Týden od ${fmt(w.week)}: ${w.done} z ${w.active} ${w.active === 1 ? 'dne' : 'dní'} (${pct(w)} %)` : `Týden od ${fmt(w.week)}: návyk nebyl aktivní`;
   const lastActive = [...weeks].reverse().find((w) => w.active);
   const shown = sel !== null ? weeks[sel] : lastActive;
 
@@ -194,7 +194,7 @@ function WeeklyBars({ name, weeks }: { name: string; weeks: { week: string; acti
         <span aria-hidden="true">tento týden</span>
       </div>
       <details className="research" style={{ padding: 0 }}>
-        <summary>Tabulka</summary>
+        <summary>Zobrazit jako tabulku</summary>
         <table className="table">
           <thead>
             <tr><th>Týden od</th><th>Splněno</th><th>Úspěšnost</th></tr>
